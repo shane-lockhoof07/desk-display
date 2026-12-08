@@ -90,6 +90,15 @@
     $("dot").className = down ? "dot on" : "dot";
   }
 
+  var hintTimer = null;
+  function showTapHint() {
+    $("tap").className = "";
+    if (hintTimer) { clearTimeout(hintTimer); }
+    hintTimer = setTimeout(function () {
+      if ($("tap").className !== "gone") { $("tap").className = "quiet"; }
+    }, 6000);
+  }
+
   /* One tap: full screen, and unlock audio for later alarms. */
   $("tap").onclick = function () {
     var el = document.documentElement;
@@ -107,7 +116,7 @@
   /* Leaving full screen brings the hint back. */
   if (document.addEventListener) {
     document.addEventListener("MSFullscreenChange", function () {
-      if (!document.msFullscreenElement) { $("tap").className = ""; }
+      if (!document.msFullscreenElement) { showTapHint(); }
       fitToWindow();
       setTimeout(fitToWindow, 300);
       setTimeout(poll, 1500); /* report the new size straight away */
@@ -116,6 +125,7 @@
   }
 
   fitToWindow();
+  showTapHint();
   poll();
   setInterval(poll, POLL_MS);
   setInterval(tick, 1000);

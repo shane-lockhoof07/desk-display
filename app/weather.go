@@ -31,7 +31,19 @@ type CityWeather struct {
 	High, Low     float64
 	RainChance    int
 	UTCOffsetSecs int
+	Days          []DayForecast // the days after today, up to forecastDays
 }
+
+// DayForecast is one day in the 7-day strip.
+type DayForecast struct {
+	Date       string // YYYY-MM-DD in the city's own time zone
+	Code       int
+	High, Low  float64
+	RainChance int // -1 when unknown
+}
+
+// forecastDays is how many days after today the strip shows.
+const forecastDays = 7
 
 // Snapshot is one successful fetch for every city.
 type Snapshot struct {
@@ -51,6 +63,8 @@ type openMeteoLocation struct {
 		WindSpeed   float64 `json:"wind_speed_10m"`
 	} `json:"current"`
 	Daily struct {
+		Time       []string  `json:"time"`
+		Code       []*int    `json:"weather_code"`
 		Max        []float64 `json:"temperature_2m_max"`
 		Min        []float64 `json:"temperature_2m_min"`
 		RainChance []*int    `json:"precipitation_probability_max"`
@@ -70,11 +84,11 @@ func buildForecastURL(base string, cities []City, units string) string {
 	q.Set("latitude", strings.Join(lats, ","))
 	q.Set("longitude", strings.Join(lons, ","))
 	q.Set("current", "temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m")
-	q.Set("daily", "temperature_2m_max,temperature_2m_min,precipitation_probability_max")
+	q.Set("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max")
 	q.Set("temperature_unit", units)
 	q.Set("wind_speed_unit", "mph")
 	q.Set("timezone", "auto")
-	q.Set("forecast_days", "1")
+	q.Set("forecast_days", strconv.Itoa(forecastDays+1)) // today + the strip
 	return base + "?" + q.Encode()
 }
 
@@ -107,18 +121,36 @@ func parseForecast(body []byte, cities []City) ([]CityWeather, error) {
 			UTCOffsetSecs: l.UTCOffsetSeconds,
 			RainChance:    -1,
 		}
-		if len(l.Daily.Max) > 0 {
-			w.High = l.Daily.Max[0]
-		}
-		if len(l.Daily.Min) > 0 {
-			w.Low = l.Daily.Min[0]
-		}
-		if len(l.Daily.RainChance) > 0 && l.Daily.RainChance[0] != nil {
-			w.RainChance = *l.Daily.RainChance[0]
+		days := dailyForecasts(l)
+		if len(days) > 0 {
+			w.High, w.Low, w.RainChance = days[0].High, days[0].Low, days[0].RainChance
+			w.Days = days[1:]
+			if len(w.Days) > forecastDays {
+				w.Days = w.Days[:forecastDays]
+			}
 		}
 		out[i] = w
 	}
 	return out, nil
+}
+
+// dailyForecasts zips Open-Meteo's parallel daily arrays into one entry per day,
+// stopping at the shortest array so a partial response cannot index out of range.
+func dailyForecasts(l openMeteoLocation) []DayForecast {
+	d := l.Daily
+	n := min(len(d.Time), len(d.Max), len(d.Min))
+	out := make([]DayForecast, 0, n)
+	for i := 0; i < n; i++ {
+		day := DayForecast{Date: d.Time[i], High: d.Max[i], Low: d.Min[i], Code: -1, RainChance: -1}
+		if i < len(d.Code) && d.Code[i] != nil {
+			day.Code = *d.Code[i]
+		}
+		if i < len(d.RainChance) && d.RainChance[i] != nil {
+			day.RainChance = *d.RainChance[i]
+		}
+		out = append(out, day)
+	}
+	return out
 }
 
 // WeatherStore keeps the latest snapshot and refreshes it in the background.

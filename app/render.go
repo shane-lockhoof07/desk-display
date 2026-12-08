@@ -28,6 +28,27 @@ type tileView struct {
 	High, Low int
 	Rain      int // -1 when unknown
 	Wind      int
+	Days      []dayView
+}
+
+type dayView struct {
+	Name      string // "Wed"
+	Label     string // "Rain", used as the icon's tooltip/accessible name
+	Icon      template.HTML
+	High, Low int
+}
+
+func dayViews(days []DayForecast) []dayView {
+	out := make([]dayView, 0, len(days))
+	for _, d := range days {
+		name := "?"
+		if t, err := time.Parse("2006-01-02", d.Date); err == nil {
+			name = t.Weekday().String()[:3]
+		}
+		label, icon := describeWMO(d.Code)
+		out = append(out, dayView{Name: name, Label: label, Icon: iconSVG(icon, true), High: round(d.High), Low: round(d.Low)})
+	}
+	return out
 }
 
 type weatherView struct {
@@ -41,9 +62,17 @@ var weatherTmpl = template.Must(template.New("weather").Parse(`<div class="weath
 {{- range .Tiles}}
 <div class="tile">
   <div class="top"><span class="city">{{.Name}}</span><span class="ltime" data-off="{{.OffsetSec}}">{{.LocalTime}}</span></div>
-  <div class="mid"><div class="icon">{{.Icon}}</div><div class="temp">{{.Temp}}&deg;</div></div>
-  <div class="cond">{{.Label}} &middot; feels {{.FeelsLike}}&deg;</div>
-  <div class="hl">H {{.High}}&deg; &nbsp;L {{.Low}}&deg;{{if ge .Rain 0}} &nbsp;<span class="rain">{{.Rain}}% rain</span>{{end}}</div>
+  <div class="now">
+    <div class="icon">{{.Icon}}</div><div class="temp">{{.Temp}}&deg;</div>
+    <div class="sum">
+      <div class="cond">{{.Label}}</div>
+      <div>feels {{.FeelsLike}}&deg;</div>
+      <div>H {{.High}}&deg; L {{.Low}}&deg;{{if ge .Rain 0}} <span class="rain">{{.Rain}}%</span>{{end}}</div>
+    </div>
+  </div>
+  <div class="days">
+    {{- range .Days}}<div class="day" title="{{.Label}}"><div class="dn">{{.Name}}</div><div class="di">{{.Icon}}</div><div class="dh">{{.High}}&deg;</div><div class="dl">{{.Low}}&deg;</div></div>{{end -}}
+  </div>
 </div>
 {{- end}}
 {{- if .Error}}<div class="msg">{{.Error}}</div>{{end}}
@@ -80,6 +109,7 @@ func renderWeather(snap *Snapshot, fetchErr error, now time.Time) string {
 				Low:       round(c.Low),
 				Rain:      c.RainChance,
 				Wind:      round(c.WindSpeed),
+				Days:      dayViews(c.Days),
 			})
 		}
 	}
