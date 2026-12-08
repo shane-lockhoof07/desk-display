@@ -82,6 +82,8 @@ func (p *Pomodoro) Do(action string, now time.Time) error {
 		}
 	case "reset":
 		p.Reset()
+	case "focus-up", "focus-down", "break-up", "break-down":
+		p.adjust(action)
 	case "skip":
 		// End the current phase now. A skipped focus session still counts.
 		if !p.Running {
@@ -93,6 +95,33 @@ func (p *Pomodoro) Do(action string, now time.Time) error {
 		return fmt.Errorf("unknown pomodoro action %q", action)
 	}
 	return nil
+}
+
+// Duration limits for the -/+ controls.
+const (
+	focusStep, focusMin, focusMax = 5 * time.Minute, 5 * time.Minute, 90 * time.Minute
+	breakStep, breakMin, breakMax = time.Minute, time.Minute, 30 * time.Minute
+)
+
+// adjust changes the focus or break length. Only before a focus session
+// starts (Idle); otherwise it does nothing. The long break is 3x the break.
+func (p *Pomodoro) adjust(action string) {
+	if !p.Idle() {
+		return
+	}
+	clamp := func(d, lo, hi time.Duration) time.Duration { return min(max(d, lo), hi) }
+	switch action {
+	case "focus-up":
+		p.FocusDur = clamp(p.FocusDur+focusStep, focusMin, focusMax)
+	case "focus-down":
+		p.FocusDur = clamp(p.FocusDur-focusStep, focusMin, focusMax)
+	case "break-up":
+		p.ShortDur = clamp(p.ShortDur+breakStep, breakMin, breakMax)
+	case "break-down":
+		p.ShortDur = clamp(p.ShortDur-breakStep, breakMin, breakMax)
+	}
+	p.LongDur = 3 * p.ShortDur
+	p.Remaining = p.FocusDur // stays Idle
 }
 
 func (p *Pomodoro) Reset() {
@@ -115,5 +144,6 @@ func (p *Pomodoro) TimeLeft(now time.Time) time.Duration {
 
 // Version changes whenever what the display shows for the timer changes.
 func (p *Pomodoro) Version() string {
-	return fmt.Sprintf("%s|%t|%d|%d|%d", p.Phase, p.Running, p.EndsAt.UnixMilli(), p.Remaining.Milliseconds(), p.Completed)
+	return fmt.Sprintf("%s|%t|%d|%d|%d|%d|%d", p.Phase, p.Running, p.EndsAt.UnixMilli(), p.Remaining.Milliseconds(),
+		p.Completed, p.FocusDur.Milliseconds(), p.ShortDur.Milliseconds())
 }

@@ -157,7 +157,7 @@ func TestToggleLeftAndVersions(t *testing.T) {
 	d := newTestDisplay()
 	d.Action("next", t0)
 	a := d.Card(t0)
-	if !strings.Contains(a.HTML, `data-clock="hm"`) || !strings.Contains(a.HTML, "Sample:") {
+	if !strings.Contains(a.HTML, `data-led="1"`) || !strings.Contains(a.HTML, ">POMODORO<") || !strings.Contains(a.HTML, "Sample:") {
 		t.Fatalf("clock view: %s", a.HTML)
 	}
 	d.Action("toggle-left", t0)
@@ -175,6 +175,67 @@ func TestMMSS(t *testing.T) {
 	for d, want := range map[time.Duration]string{25 * time.Minute: "25:00", 1500 * time.Millisecond: "0:02", 0: "0:00", 61 * time.Second: "1:01"} {
 		if got := mmss(d); got != want {
 			t.Errorf("mmss(%v) = %s, want %s", d, got, want)
+		}
+	}
+}
+
+func TestPomodoroAdjustOnlyWhenIdle(t *testing.T) {
+	p := NewPomodoro()
+	p.Do("focus-up", t0)
+	p.Do("break-down", t0)
+	if p.FocusDur != 30*time.Minute || p.ShortDur != 4*time.Minute || p.LongDur != 12*time.Minute || !p.Idle() {
+		t.Fatalf("adjust: %+v", p)
+	}
+	if p.TimeLeft(t0) != 30*time.Minute {
+		t.Fatalf("idle countdown should follow the focus length: %v", p.TimeLeft(t0))
+	}
+	for i := 0; i < 30; i++ { // clamps at the limits
+		p.Do("focus-down", t0)
+		p.Do("break-up", t0)
+	}
+	if p.FocusDur != focusMin || p.ShortDur != breakMax {
+		t.Fatalf("clamp: %v %v", p.FocusDur, p.ShortDur)
+	}
+	p.Do("start", t0)
+	p.Do("focus-up", t0)
+	if p.FocusDur != focusMin {
+		t.Fatal("adjusted while running")
+	}
+	// The break uses the adjusted length.
+	p.Advance(t0.Add(focusMin))
+	if !p.EndsAt.Equal(t0.Add(focusMin + breakMax)) {
+		t.Fatalf("break end %v", p.EndsAt)
+	}
+}
+
+func TestTimerViewShowsAdjustOnlyBeforeStart(t *testing.T) {
+	d := newTestDisplay()
+	d.Action("next", t0)
+	d.Action("toggle-left", t0)
+	c := d.Card(t0)
+	if !strings.Contains(c.HTML, `data-action="pomo-focus-up"`) || !strings.Contains(c.HTML, ">CLOCK<") {
+		t.Fatalf("idle timer view: %s", c.HTML)
+	}
+	if err := d.Action("pomo-break-up", t0); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(d.Card(t0).HTML, `<span class="adj-v">6</span>`) {
+		t.Fatal("break not shown as 6")
+	}
+	d.Action("pomo-start", t0)
+	if strings.Contains(d.Card(t0).HTML, "pomo-focus-up") {
+		t.Fatal("adjust controls shown while running")
+	}
+}
+
+func TestLedClockSVG(t *testing.T) {
+	s := string(ledClockSVG())
+	if n := strings.Count(s, "<polygon"); n != 28 {
+		t.Fatalf("want 28 segments, got %d", n)
+	}
+	for _, want := range []string{`data-pos="0"`, `data-pos="3"`, `data-colon="1"`, `data-ampm="pm"`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %s", want)
 		}
 	}
 }

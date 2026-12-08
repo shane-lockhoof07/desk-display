@@ -80,20 +80,55 @@ html:-ms-fullscreen { width: 100%; height: 100%; overflow: hidden; }
   font-size: 3.6rem; color: #4d5661; letter-spacing: 0.05em;
 }
 
-/* clock: about 69rem wide fits the 73rem pane */
-.clock { margin-top: 12rem; font-size: 24rem; line-height: 26rem; font-weight: 300; white-space: nowrap; }
-.clock .sec { font-size: 7rem; color: #6b7480; vertical-align: top; margin-left: 1rem; }
-.cdate { font-size: 5.6rem; line-height: 8rem; color: #aab4bf; }
-.mini { margin-top: 4rem; font-size: 4.4rem; color: #8d98a4; }
+.pane.left { padding: 5rem; }
+
+/* CLOCK / POMODORO switch: an outlined button at the top of the half */
+.toggle {
+  position: relative; z-index: 2; display: block; width: 44rem; margin: 0 auto;
+  box-sizing: border-box; -ms-box-sizing: border-box;
+  height: 9rem; line-height: 8.4rem;
+  border: 2px solid #5b6470; border-radius: 2rem;
+  font-size: 4rem; font-weight: 600; letter-spacing: 0.15em; color: #c3ccd6;
+}
+
+/* clock: centred vertically in the whole half (table-cell works in IE11) */
+.vcenter { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: table; }
+.vinner { display: table-cell; vertical-align: middle; padding: 0 5rem; }
+
+/* old-school red LED face */
+.led {
+  height: 28rem; padding: 3.5rem 3rem; box-sizing: border-box; -ms-box-sizing: border-box;
+  background: #0a0b0d; border: 1px solid #23272d; border-radius: 2.5rem;
+  box-shadow: inset 0 0 3rem rgba(0, 0, 0, 0.9);
+}
+.ledsvg .on { fill: #ff3b2f; }
+.ledsvg .off { fill: #ff3b2f; fill-opacity: 0.07; }
+.ledsvg text { fill: #7d2a24; font-size: 7px; font-family: Arial, sans-serif; font-weight: bold; }
+.ldate {
+  margin-top: 4rem; font-size: 4.4rem; letter-spacing: 0.25em; color: #b8453b;
+  font-family: "Courier New", monospace; font-weight: bold;
+}
+.mini { margin-top: 3rem; font-size: 4.2rem; color: #8d98a4; }
 .mini b { color: #e9edf1; font-weight: 600; }
 
 /* pomodoro */
-.phase { margin-top: 6rem; font-size: 5rem; line-height: 7rem; font-weight: 600; letter-spacing: 0.1em; }
-.phase.focus { color: #ff8a65; }
-.phase.short, .phase.long { color: #6fcf97; }
-.count { font-size: 24rem; line-height: 27rem; font-weight: 300; white-space: nowrap; }
+.phase { margin-top: 4rem; font-size: 5rem; line-height: 7rem; font-weight: 600; letter-spacing: 0.1em; }
+.phase.ph-focus { color: #ff8a65; }
+.phase.ph-short, .phase.ph-long { color: #6fcf97; }
+.count { font-size: 22rem; line-height: 24rem; font-weight: 300; white-space: nowrap; }
 .count.paused { color: #6b7480; }
-.bar { height: 1.8rem; margin: 2rem 2rem 9rem; background: #262c34; border-radius: 1rem; overflow: hidden; }
+.bar { height: 1.8rem; margin: 3rem 2rem 10rem; background: #262c34; border-radius: 1rem; overflow: hidden; }
+
+/* focus / break length, shown only before Start */
+.adj { margin: 1rem 0 5rem; white-space: nowrap; }
+.adj-g { display: inline-block; margin: 0 2.5rem; }
+.adj-l { font-size: 3.2rem; line-height: 4.5rem; letter-spacing: 0.15em; color: #6f7a86; }
+.sb {
+  display: inline-block; width: 10rem; height: 10rem; line-height: 9rem;
+  border: 2px solid #3a414a; border-radius: 50%; box-sizing: border-box; -ms-box-sizing: border-box;
+  font-size: 6.5rem; color: #c3ccd6; vertical-align: middle;
+}
+.adj-v { display: inline-block; width: 9rem; font-size: 6rem; font-weight: 600; vertical-align: middle; }
 .fill { height: 100%; background: #ff8a65; }
 .btns { white-space: nowrap; }
 .btn {

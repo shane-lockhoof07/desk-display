@@ -134,9 +134,11 @@
       if (kind === "hm") { el.innerHTML = pad(local.getUTCHours()) + ":" + pad(local.getUTCMinutes()); }
       else if (kind === "s") { el.innerHTML = pad(local.getUTCSeconds()); }
       else if (kind === "date") {
-        el.innerHTML = DAYS[local.getUTCDay()] + ", " + MONTHS[local.getUTCMonth()] + " " + local.getUTCDate();
+        el.innerHTML = (DAYS[local.getUTCDay()].slice(0, 3) + " · " +
+          MONTHS[local.getUTCMonth()].slice(0, 3) + " " + local.getUTCDate()).toUpperCase();
       }
     });
+    each("[data-led]", function (el) { updateLed(el, local); });
     /* pomodoro countdowns and progress bar */
     each("[data-end]", function (el) {
       var end = parseInt(el.getAttribute("data-end"), 10);
@@ -154,6 +156,32 @@
       var pct = 100 * (total - (end - now)) / total;
       el.style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + "%";
     });
+  }
+
+  /* ---------- 7-segment LED clock ---------- */
+  var SEGMENTS = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
+  function setCls(el, cls) {
+    /* SVG elements in IE11 have no classList and no writable className. */
+    if (el.getAttribute("class") !== cls) { el.setAttribute("class", cls); }
+  }
+  function updateLed(root, local) {
+    var h24 = local.getUTCHours(), m = local.getUTCMinutes();
+    var h = h24 % 12 === 0 ? 12 : h24 % 12;
+    /* -1 = blank, like a real clock's leading digit */
+    var digits = [h >= 10 ? 1 : -1, h % 10, Math.floor(m / 10), m % 10];
+    var groups = root.querySelectorAll("[data-pos]");
+    for (var i = 0; i < groups.length; i++) {
+      var d = digits[parseInt(groups[i].getAttribute("data-pos"), 10)];
+      var lit = d >= 0 ? SEGMENTS[d] : "";
+      var segs = groups[i].querySelectorAll("[data-s]");
+      for (var j = 0; j < segs.length; j++) {
+        setCls(segs[j], lit.indexOf(segs[j].getAttribute("data-s")) >= 0 ? "on" : "off");
+      }
+    }
+    var colon = root.querySelector("[data-colon]");
+    if (colon) { setCls(colon, local.getUTCSeconds() % 2 === 0 ? "on" : "off"); }
+    var am = root.querySelector("[data-ampm='am']"), pm = root.querySelector("[data-ampm='pm']");
+    if (am && pm) { setCls(am, h24 < 12 ? "on" : "off"); setCls(pm, h24 < 12 ? "off" : "on"); }
   }
 
   function tick() {

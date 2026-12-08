@@ -86,7 +86,8 @@ func (d *Display) Action(action string, now time.Time) error {
 			d.left = leftClock
 		}
 		d.shownSince = now
-	case "pomo-start", "pomo-pause", "pomo-resume", "pomo-reset", "pomo-skip":
+	case "pomo-start", "pomo-pause", "pomo-resume", "pomo-reset", "pomo-skip",
+		"pomo-focus-up", "pomo-focus-down", "pomo-break-up", "pomo-break-down":
 		d.left = leftTimer
 		d.shownSince = now
 		return d.pomo.Do(action[len("pomo-"):], now)
@@ -144,6 +145,8 @@ func (d *Display) Card(now time.Time) Card {
 
 // ---------- focus screen rendering ----------
 
+var ledClock = ledClockSVG() // the same markup every time; display.js lights it
+
 type focusView struct {
 	Left      string
 	Phase     string // label, e.g. "FOCUS 2 OF 4"
@@ -155,6 +158,9 @@ type focusView struct {
 	LeftText  string // mm:ss, server's view (paused or idle)
 	ProgressP int    // percent done, server's view
 	Mini      string // one-line timer status shown under the clock
+	ClockSVG  template.HTML
+	FocusMin  int
+	BreakMin  int
 }
 
 func mmss(d time.Duration) string {
@@ -172,6 +178,9 @@ func renderFocus(left string, p *Pomodoro, now time.Time) string {
 		TotalMs:  total.Milliseconds(),
 		LeftText: mmss(remaining),
 		PhaseKey: p.Phase,
+		ClockSVG: ledClock,
+		FocusMin: int(p.FocusDur / time.Minute),
+		BreakMin: int(p.ShortDur / time.Minute),
 	}
 	if total > 0 {
 		v.ProgressP = int(100 * (total - remaining) / total)
@@ -208,18 +217,28 @@ func renderFocus(left string, p *Pomodoro, now time.Time) string {
 var focusTmpl = template.Must(template.New("focus").Funcs(template.FuncMap{
 	"safe": func(s string) template.HTML { return template.HTML(s) },
 }).Parse(`<div class="focus">
-<div class="pane left t-{{.PhaseKey}}" data-action="toggle-left">
+<div class="pane left t-{{.PhaseKey}}">
 {{- if eq .Left "clock"}}
-  <div class="clock"><span data-clock="hm">--:--</span><span class="sec" data-clock="s">00</span></div>
-  <div class="cdate" data-clock="date"></div>
-  {{- if .Mini}}
-  <div class="mini">{{safe .Mini}} <b {{if .Running}}data-end="{{.EndsAtMs}}"{{end}}>{{.LeftText}}</b></div>
-  {{- end}}
-  <div class="hint">tap for timer</div>
+  <div class="vcenter"><div class="vinner">
+    <div class="led" data-led="1">{{.ClockSVG}}</div>
+    <div class="ldate" data-clock="date"></div>
+    {{- if .Mini}}
+    <div class="mini">{{safe .Mini}} <b {{if .Running}}data-end="{{.EndsAtMs}}"{{end}}>{{.LeftText}}</b></div>
+    {{- end}}
+  </div></div>
+  <div class="toggle" data-action="toggle-left">POMODORO</div>
 {{- else}}
-  <div class="phase {{.PhaseKey}}">{{.Phase}}</div>
+  <div class="toggle" data-action="toggle-left">CLOCK</div>
+  <div class="phase ph-{{.PhaseKey}}">{{.Phase}}</div>
   <div class="count{{if not .Running}}{{if not .Idle}} paused{{end}}{{end}}" {{if .Running}}data-end="{{.EndsAtMs}}"{{end}}>{{.LeftText}}</div>
+  {{- if .Idle}}
+  <div class="adj">
+    <div class="adj-g"><div class="adj-l">FOCUS</div><span class="sb" data-action="pomo-focus-down">&minus;</span><span class="adj-v">{{.FocusMin}}</span><span class="sb" data-action="pomo-focus-up">+</span></div>
+    <div class="adj-g"><div class="adj-l">BREAK</div><span class="sb" data-action="pomo-break-down">&minus;</span><span class="adj-v">{{.BreakMin}}</span><span class="sb" data-action="pomo-break-up">+</span></div>
+  </div>
+  {{- else}}
   <div class="bar"><div class="fill" style="width:{{.ProgressP}}%" {{if .Running}}data-bar-end="{{.EndsAtMs}}" data-bar-total="{{.TotalMs}}"{{end}}></div></div>
+  {{- end}}
   <div class="btns">
     {{- if .Running}}<div class="btn primary" data-action="pomo-pause">Pause</div>
     {{- else if .Idle}}<div class="btn primary" data-action="pomo-start">Start</div>
@@ -227,7 +246,6 @@ var focusTmpl = template.Must(template.New("focus").Funcs(template.FuncMap{
     <div class="btn" data-action="pomo-reset">Reset</div>
     <div class="btn" data-action="pomo-skip">Skip</div>
   </div>
-  <div class="hint">tap for clock</div>
 {{- end}}
 </div>
 <div class="pane right">
