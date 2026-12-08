@@ -30,7 +30,7 @@ func TestParseForecast(t *testing.T) {
 
 func TestParseForecastSingleObject(t *testing.T) {
 	one := strings.TrimSpace(fixtureTwo)
-	one = one[1:strings.Index(one, "},\n {")+1] // first object only
+	one = one[1 : strings.Index(one, "},\n {")+1] // first object only
 	got, err := parseForecast([]byte(one), twoCities[:1])
 	if err != nil || len(got) != 1 {
 		t.Fatalf("got %v, %v", got, err)

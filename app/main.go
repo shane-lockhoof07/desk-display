@@ -63,14 +63,26 @@ func loadConfig(path string) (Config, error) {
 
 // pollLog remembers when the display last polled, to spot sleeps or reloads.
 type pollLog struct {
-	mu       sync.Mutex
-	times    []time.Time
-	sessions map[string]time.Time
+	mu            sync.Mutex
+	times         []time.Time
+	sessions      map[string]time.Time
+	lastClient    map[string]string // what the page measured (viewport, vh, full screen)
+	clientHistory []map[string]string
 }
 
-func (p *pollLog) add(session string) {
+func (p *pollLog) add(session string, client map[string]string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	// Keep the last 10 distinct measurements, so a full-screen state is still
+	// visible after leaving full screen.
+	key := client["vp"] + client["vh100"] + client["fs"] + client["rem"]
+	if p.lastClient == nil || p.lastClient["vp"]+p.lastClient["vh100"]+p.lastClient["fs"]+p.lastClient["rem"] != key {
+		p.clientHistory = append(p.clientHistory, client)
+		if len(p.clientHistory) > 10 {
+			p.clientHistory = p.clientHistory[1:]
+		}
+	}
+	p.lastClient = client
 	p.times = append(p.times, time.Now())
 	if len(p.times) > 20000 {
 		p.times = p.times[len(p.times)-20000:]
@@ -91,7 +103,7 @@ type statusGap struct {
 func (p *pollLog) status() map[string]any {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	out := map[string]any{"polls": len(p.times), "pageLoads": len(p.sessions)}
+	out := map[string]any{"polls": len(p.times), "pageLoads": len(p.sessions), "clientSizes": p.clientHistory}
 	if len(p.times) > 0 {
 		last := p.times[len(p.times)-1]
 		out["lastPoll"] = last.Format(time.RFC3339)
@@ -146,7 +158,14 @@ func main() {
 	})
 	mux.Handle("GET /static/", http.StripPrefix("/static/", noStoreHandler(http.FileServerFS(web))))
 	mux.HandleFunc("GET /api/display", func(w http.ResponseWriter, r *http.Request) {
-		polls.add(r.URL.Query().Get("session"))
+		q := r.URL.Query()
+		client := map[string]string{"at": time.Now().Format(time.RFC3339)}
+		for _, k := range []string{"vp", "vh100", "fs", "rem"} {
+			if v := q.Get(k); len(v) <= 32 {
+				client[k] = v
+			}
+		}
+		polls.add(q.Get("session"), client)
 		snap, ferr := store.Latest()
 		now := time.Now()
 		html := renderWeather(snap, ferr, now)
@@ -160,9 +179,9 @@ func main() {
 		noStore(w)
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]any{
-			"app":          appVersion,
+			"app":           appVersion,
 			"serverEpochMs": now.UnixMilli(),
-			"utcOffsetMin": offset / 60,
+			"utcOffsetMin":  offset / 60,
 			"card": map[string]any{
 				"type":    "weather",
 				"version": cardVersion,

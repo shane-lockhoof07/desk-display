@@ -11,6 +11,32 @@
   function $(id) { return document.getElementById(id); }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
 
+  /* Size everything from the real window height: 1rem = 1% of it.
+     CSS vh units misbehave in IE11 Mobile full screen. */
+  var lastH = 0;
+  function fitToWindow() {
+    var h = window.innerHeight || document.documentElement.clientHeight;
+    var w = window.innerWidth || document.documentElement.clientWidth;
+    /* Keep tiles from overflowing on a narrow (portrait) window. */
+    var unit = Math.min(h / 100, w / 167);
+    if (h !== lastH || !document.documentElement.style.fontSize) {
+      document.documentElement.style.fontSize = unit.toFixed(3) + "px";
+      lastH = h;
+    }
+  }
+
+  /* Measure what the browser thinks 100vh is, for the /api/status report. */
+  function diag() {
+    var probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;top:0;left:-9999px;width:1px;height:100vh";
+    document.body.appendChild(probe);
+    var vh100 = probe.offsetHeight;
+    document.body.removeChild(probe);
+    var fs = document.msFullscreenElement || document.fullscreenElement ? 1 : 0;
+    return "&vp=" + window.innerWidth + "x" + window.innerHeight + "&vh100=" + vh100 + "&fs=" + fs +
+      "&rem=" + document.documentElement.style.fontSize;
+  }
+
   function getJSON(url, cb) {
     var r = new XMLHttpRequest();
     var sep = url.indexOf("?") >= 0 ? "&" : "?";
@@ -38,7 +64,8 @@
   }
 
   function poll() {
-    getJSON("/api/display?session=" + SESSION, function (j) {
+    fitToWindow();
+    getJSON("/api/display?session=" + SESSION + diag(), function (j) {
       if (!j) { return; }
       lastOk = new Date().getTime();
       serverDeltaMs = j.serverEpochMs - new Date().getTime();
@@ -57,6 +84,7 @@
   }
 
   function tick() {
+    fitToWindow(); /* cheap; catches size changes the events miss */
     updateClocks();
     var down = new Date().getTime() - lastOk > POLL_MS * 3;
     $("dot").className = down ? "dot on" : "dot";
@@ -80,9 +108,14 @@
   if (document.addEventListener) {
     document.addEventListener("MSFullscreenChange", function () {
       if (!document.msFullscreenElement) { $("tap").className = ""; }
+      fitToWindow();
+      setTimeout(fitToWindow, 300);
+      setTimeout(poll, 1500); /* report the new size straight away */
     }, false);
+    window.addEventListener("resize", fitToWindow, false);
   }
 
+  fitToWindow();
   poll();
   setInterval(poll, POLL_MS);
   setInterval(tick, 1000);
