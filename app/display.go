@@ -27,7 +27,7 @@ const (
 type Display struct {
 	weather *WeatherStore
 	moon    *MoonStore    // nil: no homelab screens
-	period  time.Duration // how long each screen shows before rotating
+	period  time.Duration // how long each screen shows before rotating; 0 = never rotate
 
 	mu         sync.Mutex
 	screens    []string
@@ -65,7 +65,7 @@ func (d *Display) rotate(now time.Time) {
 		d.shownSince = now // the full period starts again once unpinned
 		return
 	}
-	if now.Sub(d.shownSince) >= d.period {
+	if d.period > 0 && now.Sub(d.shownSince) >= d.period {
 		d.idx = (d.idx + 1) % len(d.screens)
 		d.shownSince = now
 	}
@@ -172,7 +172,7 @@ func (d *Display) card(idx int, now time.Time) Card {
 
 	// Poll again when something is due: a rotation, or the timer's phase end.
 	next := maxPoll
-	if !d.pinned() {
+	if d.period > 0 && !d.pinned() {
 		next = min(next, d.period-now.Sub(d.shownSince))
 	}
 	if d.pomo.Running {

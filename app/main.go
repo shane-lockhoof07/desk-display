@@ -146,7 +146,9 @@ func main() {
 	store := NewWeatherStore(cfg.Cities, cfg.Units)
 	go store.Run(ctx)
 	polls := &pollLog{}
-	period := 60 * time.Second
+	// The display stays on the screen you chose (swipe to change). Set
+	// DESK_ROTATE_SECONDS (at least 5) to rotate through the screens instead.
+	var period time.Duration
 	if v := os.Getenv("DESK_ROTATE_SECONDS"); v != "" {
 		if s, err := time.ParseDuration(v + "s"); err == nil && s >= 5*time.Second {
 			period = s

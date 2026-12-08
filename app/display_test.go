@@ -250,3 +250,15 @@ func TestPreviewDoesNotRotate(t *testing.T) {
 		t.Fatal("unknown screen previewed")
 	}
 }
+
+func TestNoRotationByDefault(t *testing.T) {
+	d := NewDisplay(NewWeatherStore(defaultConfig.Cities, "fahrenheit"), nil, 0, t0)
+	d.Action("next", t0)
+	c := d.Card(t0.Add(24 * time.Hour))
+	if c.Type != screenFocus {
+		t.Fatalf("screen changed on its own: %s", c.Type)
+	}
+	if c.NextPollMs != 15000 {
+		t.Fatalf("next poll %d", c.NextPollMs)
+	}
+}
