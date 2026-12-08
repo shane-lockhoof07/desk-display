@@ -157,7 +157,7 @@ func TestToggleLeftAndVersions(t *testing.T) {
 	d := newTestDisplay()
 	d.Action("next", t0)
 	a := d.Card(t0)
-	if !strings.Contains(a.HTML, `data-led="1"`) || !strings.Contains(a.HTML, ">POMODORO<") || !strings.Contains(a.HTML, "Sample:") {
+	if !strings.Contains(a.HTML, `data-flipclock="1"`) || !strings.Contains(a.HTML, ">POMODORO<") || !strings.Contains(a.HTML, "Sample:") {
 		t.Fatalf("clock view: %s", a.HTML)
 	}
 	d.Action("toggle-left", t0)
@@ -228,14 +228,11 @@ func TestTimerViewShowsAdjustOnlyBeforeStart(t *testing.T) {
 	}
 }
 
-func TestLedClockSVG(t *testing.T) {
-	s := string(ledClockSVG())
-	if n := strings.Count(s, "<polygon"); n != 28 {
-		t.Fatalf("want 28 segments, got %d", n)
-	}
-	for _, want := range []string{`data-pos="0"`, `data-pos="3"`, `data-colon="1"`, `data-ampm="pm"`} {
-		if !strings.Contains(s, want) {
-			t.Errorf("missing %s", want)
-		}
+func TestFlipClockMarkup(t *testing.T) {
+	d := newTestDisplay()
+	d.Action("next", t0)
+	h := d.Card(t0).HTML
+	if !strings.Contains(h, `data-flip="h"`) || !strings.Contains(h, `data-flip="m"`) || strings.Count(h, `class="h t flap ft"`) != 2 {
+		t.Fatalf("flip clock markup: %s", h)
 	}
 }

@@ -145,8 +145,6 @@ func (d *Display) Card(now time.Time) Card {
 
 // ---------- focus screen rendering ----------
 
-var ledClock = ledClockSVG() // the same markup every time; display.js lights it
-
 type focusView struct {
 	Left      string
 	Phase     string // label, e.g. "FOCUS 2 OF 4"
@@ -158,7 +156,6 @@ type focusView struct {
 	LeftText  string // mm:ss, server's view (paused or idle)
 	ProgressP int    // percent done, server's view
 	Mini      string // one-line timer status shown under the clock
-	ClockSVG  template.HTML
 	FocusMin  int
 	BreakMin  int
 }
@@ -178,7 +175,6 @@ func renderFocus(left string, p *Pomodoro, now time.Time) string {
 		TotalMs:  total.Milliseconds(),
 		LeftText: mmss(remaining),
 		PhaseKey: p.Phase,
-		ClockSVG: ledClock,
 		FocusMin: int(p.FocusDur / time.Minute),
 		BreakMin: int(p.ShortDur / time.Minute),
 	}
@@ -220,7 +216,7 @@ var focusTmpl = template.Must(template.New("focus").Funcs(template.FuncMap{
 <div class="pane left t-{{.PhaseKey}}">
 {{- if eq .Left "clock"}}
   <div class="vcenter"><div class="vinner">
-    <div class="led" data-led="1">{{.ClockSVG}}</div>
+    <div class="flipclock" data-flipclock="1"><div class="flip" data-flip="h"><div class="h t"><span><b></b></span></div><div class="h b"><span><b></b></span></div><div class="h t flap ft"><span><b></b></span></div><div class="h b flap fb"><span><b></b></span></div><div class="line"></div><div class="pin l"></div><div class="pin r"></div></div><div class="flip" data-flip="m"><div class="h t"><span><b></b></span></div><div class="h b"><span><b></b></span></div><div class="h t flap ft"><span><b></b></span></div><div class="h b flap fb"><span><b></b></span></div><div class="line"></div><div class="pin l"></div><div class="pin r"></div></div></div>
     <div class="ldate" data-clock="date"></div>
     {{- if .Mini}}
     <div class="mini">{{safe .Mini}} <b {{if .Running}}data-end="{{.EndsAtMs}}"{{end}}>{{.LeftText}}</b></div>

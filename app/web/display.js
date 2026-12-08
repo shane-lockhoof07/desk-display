@@ -138,7 +138,7 @@
           MONTHS[local.getUTCMonth()].slice(0, 3) + " " + local.getUTCDate()).toUpperCase();
       }
     });
-    each("[data-led]", function (el) { updateLed(el, local); });
+    each("[data-flipclock]", function (el) { updateFlipClock(el, local); });
     /* pomodoro countdowns and progress bar */
     each("[data-end]", function (el) {
       var end = parseInt(el.getAttribute("data-end"), 10);
@@ -158,30 +158,40 @@
     });
   }
 
-  /* ---------- 7-segment LED clock ---------- */
-  var SEGMENTS = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
-  function setCls(el, cls) {
-    /* SVG elements in IE11 have no classList and no writable className. */
-    if (el.getAttribute("class") !== cls) { el.setAttribute("class", cls); }
+  /* ---------- split-flap clock ----------
+     Each card has static top/bottom halves plus two flaps. On a change the top
+     flap (old value) folds down, then the bottom flap (new value) drops in. */
+  function setText(card, sel, text) {
+    var el = card.querySelector(sel + " b");
+    if (el && el.innerHTML !== text) { el.innerHTML = text; }
   }
-  function updateLed(root, local) {
-    var h24 = local.getUTCHours(), m = local.getUTCMinutes();
-    var h = h24 % 12 === 0 ? 12 : h24 % 12;
-    /* -1 = blank, like a real clock's leading digit */
-    var digits = [h >= 10 ? 1 : -1, h % 10, Math.floor(m / 10), m % 10];
-    var groups = root.querySelectorAll("[data-pos]");
-    for (var i = 0; i < groups.length; i++) {
-      var d = digits[parseInt(groups[i].getAttribute("data-pos"), 10)];
-      var lit = d >= 0 ? SEGMENTS[d] : "";
-      var segs = groups[i].querySelectorAll("[data-s]");
-      for (var j = 0; j < segs.length; j++) {
-        setCls(segs[j], lit.indexOf(segs[j].getAttribute("data-s")) >= 0 ? "on" : "off");
-      }
+  function setFlip(card, val) {
+    var old = card.getAttribute("data-v");
+    if (old === val) { return; }
+    card.setAttribute("data-v", val);
+    if (old === null) { /* first draw: no animation */
+      setText(card, ".t", val); setText(card, ".b", val);
+      return;
     }
-    var colon = root.querySelector("[data-colon]");
-    if (colon) { setCls(colon, local.getUTCSeconds() % 2 === 0 ? "on" : "off"); }
-    var am = root.querySelector("[data-ampm='am']"), pm = root.querySelector("[data-ampm='pm']");
-    if (am && pm) { setCls(am, h24 < 12 ? "on" : "off"); setCls(pm, h24 < 12 ? "off" : "on"); }
+    setText(card, ".h.t", val);  /* revealed as the old top folds away */
+    setText(card, ".h.b", old);  /* still showing until the new bottom lands */
+    setText(card, ".ft", old);
+    setText(card, ".fb", val);
+    card.className = "flip";
+    void card.offsetWidth;       /* restart the CSS animation */
+    card.className = "flip go";
+    setTimeout(function () {
+      if (card.getAttribute("data-v") === val) {
+        setText(card, ".h.b", val);
+        card.className = "flip";
+      }
+    }, 650);
+  }
+  function updateFlipClock(root, local) {
+    each("[data-flip]", function (card) {
+      if (!root.contains(card)) { return; }
+      setFlip(card, card.getAttribute("data-flip") === "h" ? pad(local.getUTCHours()) : pad(local.getUTCMinutes()));
+    });
   }
 
   function tick() {

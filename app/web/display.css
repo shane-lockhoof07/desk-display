@@ -95,18 +95,70 @@ html:-ms-fullscreen { width: 100%; height: 100%; overflow: hidden; }
 .vcenter { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: table; }
 .vinner { display: table-cell; vertical-align: middle; padding: 0 5rem; }
 
-/* old-school red LED face */
-.led {
-  height: 28rem; padding: 3.5rem 3rem; box-sizing: border-box; -ms-box-sizing: border-box;
-  background: #0a0b0d; border: 1px solid #23272d; border-radius: 2.5rem;
-  box-shadow: inset 0 0 3rem rgba(0, 0, 0, 0.9);
+/* split-flap clock, after a classic orange flip clock. No frame around it.
+   Sized to the half: 2 cards x (37 + 3) = 80rem of the 83rem pane. */
+.vinner { padding: 0 1.5rem; }
+.flipclock { white-space: nowrap; font-size: 0; }
+.flip {
+  display: inline-block; position: relative; width: 37rem; height: 48rem; margin: 0 1.5rem;
+  border-radius: 2.2rem; box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.55);
 }
-.ledsvg .on { fill: #ff3b2f; }
-.ledsvg .off { fill: #ff3b2f; fill-opacity: 0.07; }
-.ledsvg text { fill: #7d2a24; font-size: 7px; font-family: Arial, sans-serif; font-weight: bold; }
+.flip .h { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; }
+.flip .t {
+  top: 0; border-radius: 2.2rem 2.2rem 0 0;
+  background: #f06a30; background: linear-gradient(to bottom, #e2592a 0%, #ff9354 100%);
+}
+.flip .b {
+  bottom: 0; border-radius: 0 0 2.2rem 2.2rem;
+  background: #f06a30; background: linear-gradient(to bottom, #ff9354 0%, #e2592a 100%);
+}
+/* Each half shows half of a full-height digit. */
+/* The span is twice the card's width, centred on it, so the digits never
+   overflow before being squeezed; scaling around its centre keeps them centred. */
+.flip .h span {
+  position: absolute; left: -50%; right: -50%; height: 48rem; line-height: 48rem;
+  -ms-transform: scaleX(0.72); transform: scaleX(0.72);
+  text-align: center; font-size: 38rem; font-weight: 700; color: #ffe9cf;
+  font-family: "Segoe WP", "Segoe UI", Arial, sans-serif;
+  text-shadow: 0 0.4rem 1.2rem rgba(120, 30, 0, 0.35);
+}
+/* -4rem: Segoe's digits sit below the line box centre */
+.flip .t span { top: -4rem; }
+.flip .b span { top: -28rem; }
+/* tall, condensed digits */
+.flip .h b { font-weight: 700; }
+
+/* the split and the hinge pins */
+.flip .line {
+  position: absolute; left: 0; right: 0; top: 50%; height: 0.6rem; margin-top: -0.3rem;
+  background: #3a1406; z-index: 5;
+}
+.flip .pin {
+  position: absolute; top: 50%; width: 2.2rem; height: 8.5rem; margin-top: -4.25rem; z-index: 6;
+  border-radius: 1.1rem; background: #555;
+  background: linear-gradient(to right, #161616 0%, #a8a8a8 50%, #161616 100%);
+}
+.flip .pin.l { left: -0.6rem; }
+.flip .pin.r { right: -0.6rem; }
+
+/* flaps: hidden until a change, then fold top-down */
+.flip .flap { display: none; z-index: 4; }
+.flip.go .flap { display: block; }
+.flip .ft { -ms-transform-origin: 50% 100%; transform-origin: 50% 100%; }
+.flip .fb { -ms-transform-origin: 50% 0; transform-origin: 50% 0; transform: perspective(400px) rotateX(90deg); }
+.flip.go .ft { animation: flipTop 0.3s ease-in forwards; }
+.flip.go .fb { animation: flipBottom 0.3s ease-out 0.3s forwards; }
+@keyframes flipTop {
+  from { transform: perspective(400px) rotateX(0deg); }
+  to { transform: perspective(400px) rotateX(-90deg); }
+}
+@keyframes flipBottom {
+  from { transform: perspective(400px) rotateX(90deg); }
+  to { transform: perspective(400px) rotateX(0deg); }
+}
+
 .ldate {
-  margin-top: 4rem; font-size: 4.4rem; letter-spacing: 0.25em; color: #b8453b;
-  font-family: "Courier New", monospace; font-weight: bold;
+  margin-top: 5rem; font-size: 4.4rem; letter-spacing: 0.25em; color: #8d98a4; font-weight: 600;
 }
 .mini { margin-top: 3rem; font-size: 4.2rem; color: #8d98a4; }
 .mini b { color: #e9edf1; font-weight: 600; }
