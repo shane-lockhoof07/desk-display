@@ -88,8 +88,31 @@
       $("stage").innerHTML = c.html;
       renderDots(c.screenIndex, c.screenCount);
     }
+    if (c) { patchLive(c.values, c.widths); }
     updateTime();
     schedulePoll(Math.min(Math.max(c && c.nextPollMs ? c.nextPollMs : MAX_POLL_MS, 1000), MAX_POLL_MS));
+  }
+
+  /* Numbers that change often (temperatures, usage) update in place, so the
+     card is not redrawn and its animations keep running. */
+  function patchLive(values, widths) {
+    var k;
+    if (values) {
+      for (k in values) {
+        if (values.hasOwnProperty(k)) {
+          each("[data-k='" + k + "']", function (el) {
+            if (el.innerHTML !== values[k]) { el.innerHTML = values[k]; }
+          });
+        }
+      }
+    }
+    if (widths) {
+      for (k in widths) {
+        if (widths.hasOwnProperty(k)) {
+          each("[data-w='" + k + "']", function (el) { el.style.width = widths[k] + "%"; });
+        }
+      }
+    }
   }
 
   function poll() {

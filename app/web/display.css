@@ -241,3 +241,162 @@ html:-ms-fullscreen { width: 100%; height: 100%; overflow: hidden; }
 
 /* breaks are green instead of orange */
 .t-short .fill, .t-long .fill, .t-short .btn.primary, .t-long .btn.primary { background: #6fcf97; }
+
+/* =====================================================================
+   Homelab screen 3: the moon. Positions are rem on a 167 x 100 canvas.
+   IE11 cannot animate SVG with CSS, so everything that moves is an HTML
+   element (with a static SVG inside).
+   ===================================================================== */
+.moon { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden;
+  background: #04060b; background: linear-gradient(to bottom, #02040a 0%, #0a1020 45%, #141a28 60%); }
+.sky { position: absolute; top: 0; left: 0; right: 0; height: 45rem; }
+.star { position: absolute; background: #dfe7ff; border-radius: 50%; opacity: 0.8; }
+.star.tw { animation: twinkle 3s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.2; } }
+
+.surface {
+  position: absolute; left: -45rem; width: 257rem; top: 40rem; height: 150rem; border-radius: 50%;
+  background: #6d665c; background: radial-gradient(ellipse at 50% 12%, #9a9284 0%, #7a7366 30%, #4e4942 70%);
+  box-shadow: 0 -0.6rem 3rem rgba(160, 190, 255, 0.12);
+}
+.crater { position: absolute; border-radius: 50%; background: rgba(40, 36, 32, 0.35);
+  box-shadow: inset 0 0.5rem 0.6rem rgba(0, 0, 0, 0.35); }
+.pad { position: absolute; left: 6rem; right: 6rem; top: 50rem; height: 46rem; border-radius: 50%;
+  background: rgba(30, 34, 42, 0.55); }
+
+.mtitle { position: absolute; left: 50%; top: 2rem; width: 50rem; margin-left: -25rem; text-align: center;
+  background: rgba(14, 18, 26, 0.85); border: 1px solid #2c333d; border-radius: 2rem; padding: 0.8rem 0; z-index: 200; }
+.mtitle b { display: block; font-size: 4rem; letter-spacing: 0.25em; color: #e9edf1; }
+.mtitle span { font-size: 3rem; color: #8d98a4; }
+
+/* hub: the host */
+.hub { position: absolute; left: 83.5rem; top: 29rem; width: 30rem; height: 17rem; margin-left: -15rem; z-index: 40; }
+.hub-dome { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.hub-glow { position: absolute; left: -6rem; right: -6rem; top: -4rem; bottom: -2rem;
+  background: radial-gradient(ellipse at 50% 70%, rgba(127, 209, 255, 0.45) 0%, transparent 65%);
+  animation: breathe 4s ease-in-out infinite; }
+.h-warn .hub-glow { background: radial-gradient(ellipse at 50% 70%, rgba(242, 184, 75, 0.5) 0%, transparent 65%); animation-duration: 1.2s; }
+.h-crit .hub-glow { background: radial-gradient(ellipse at 50% 70%, rgba(255, 90, 79, 0.55) 0%, transparent 65%); animation-duration: 0.7s; }
+.hub-read { position: absolute; left: 50%; top: 46.5rem; width: 70rem; margin-left: -35rem; text-align: center;
+  font-size: 3.2rem; color: #dfe6ee; z-index: 41; text-shadow: 0 0 1rem #000; }
+@keyframes breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+/* habitats */
+.hab { position: absolute; }
+.hab-dome { position: relative; width: 100%; padding-bottom: 56.7%; height: 0; }
+.hab-dome svg { position: absolute; top: 0; left: 0; }
+.hab-glow { position: absolute; left: -25%; right: -25%; top: -30%; bottom: -10%; opacity: 0.6;
+  animation: breathe 5s ease-in-out infinite; }
+.hb-deg .hab-glow { animation: flicker 0.9s steps(2) infinite; }
+@keyframes flicker { 0% { opacity: 0.9; } 50% { opacity: 0.25; } 100% { opacity: 0.7; } }
+.hab-l { position: absolute; left: -10rem; right: -10rem; text-align: center; margin-top: 2.6rem;
+  color: #e3e8ee; white-space: nowrap; text-shadow: 0 0 0.8rem #000, 0 0 0.4rem #000; }
+.hb-down .hab-l { color: #ff8a80; }
+.hb-off .hab-l { color: #8d98a4; }
+.silo { position: absolute; border-radius: 0.6rem 0.6rem 0.3rem 0.3rem;
+  background: linear-gradient(to right, #6c737d, #c7ccd3 45%, #6c737d); }
+.silo.v-ok { border-top: 0.5rem solid #5bd27a; }
+.silo.v-warn, .silo.v-degraded { border-top: 0.5rem solid #f2b84b; }
+.silo.v-crit, .silo.v-down { border-top: 0.5rem solid #ff5a4f; }
+
+/* keepers */
+.bot { position: absolute; z-index: 2; }
+.bot-in { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.bot .eye { fill: #7fe3ff; }
+.bulb { position: absolute; top: -8%; border-radius: 50%; background: #5bd27a; box-shadow: 0 0 0.8rem #5bd27a; }
+.b-run { animation: walk 7s ease-in-out infinite alternate; }
+.b-run .bot-in { animation: bob 0.6s ease-in-out infinite alternate; }
+@keyframes walk { from { transform: translateX(-1.8rem); } to { transform: translateX(1.8rem); } }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-0.35rem); } }
+.b-deg { animation: walk 16s ease-in-out infinite alternate; }
+.b-deg .bot-in { transform: rotate(6deg); }
+.b-deg .bulb { background: #f2b84b; box-shadow: 0 0 0.8rem #f2b84b; animation: pulse 1.2s ease-in-out infinite; }
+.b-deg .eye { fill: #4f8fa1; }
+.b-down .bot-in { transform: rotate(18deg) translateY(0.6rem); }
+.b-down .bulb { background: #ff5a4f; box-shadow: 0 0 1rem #ff5a4f; animation: pulse 0.8s ease-in-out infinite; }
+.b-down .eye { fill: #2a3138; }
+.b-off { opacity: 0.45; }
+.b-off .bulb { background: #555c66; box-shadow: none; }
+.b-off .eye { fill: #2a3138; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.alert { position: absolute; left: 50%; top: -8rem; margin-left: -1.5rem; width: 3rem; text-align: center;
+  font-size: 7rem; font-weight: 700; font-style: normal; color: #ff3b30; animation: pulse 0.8s ease-in-out infinite; }
+
+/* satellites: drives */
+.sat { position: absolute; width: 14rem; margin-left: -7rem; z-index: 50; animation: orbit 14s ease-in-out infinite; }
+@keyframes orbit {
+  0% { transform: translate(0, 0); } 25% { transform: translate(1.5rem, 0.8rem); }
+  50% { transform: translate(0, 1.4rem); } 75% { transform: translate(-1.5rem, 0.6rem); } 100% { transform: translate(0, 0); }
+}
+.sat-body { position: relative; height: 3rem; margin: 0 auto; width: 12rem; }
+.sat-body .core { position: absolute; left: 4.5rem; top: 0; width: 3rem; height: 3rem; border-radius: 0.6rem;
+  background: linear-gradient(to bottom, #d9dde3, #7a818b); }
+.sat-body .panel { position: absolute; top: 0.6rem; width: 4rem; height: 1.8rem; background: #27477a;
+  border: 1px solid #6f8fc0; }
+.sat-body .panel.l { left: 0; } .sat-body .panel.r { right: 0; }
+.sat-l { text-align: center; font-size: 2.8rem; color: #aab4bf; white-space: nowrap; margin-top: 0.6rem; }
+.sat-l b { color: #e9edf1; }
+.s-degraded .sat-l b { color: #f2b84b; }
+.s-crit .sat-l b, .s-down .sat-l b { color: #ff5a4f; }
+.s-down { animation: none; }
+.s-down .sat-body { transform: rotate(35deg); opacity: 0.5; }
+.spark { position: absolute; left: 7.5rem; top: -1rem; width: 1.2rem; height: 1.2rem; border-radius: 50%;
+  background: #ffd23f; box-shadow: 0 0 1rem #ffd23f; animation: pulse 0.35s steps(2) infinite; }
+.flame { position: absolute; left: 5.5rem; top: -3.5rem; width: 3rem; height: 4rem; border-radius: 50% 50% 40% 40%;
+  background: radial-gradient(ellipse at 50% 80%, #fff2a8 0%, #ff8a3d 45%, rgba(255, 59, 48, 0) 75%);
+  animation: pulse 0.3s ease-in-out infinite; }
+
+/* ticker */
+.ticker { position: absolute; left: 0; right: 0; bottom: 0; height: 7rem; line-height: 7rem; padding: 0 4rem;
+  font-size: 3.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; z-index: 300; }
+.t-ok { color: #8fd9a8; background: rgba(8, 12, 18, 0.7); }
+.t-bad { color: #fff; background: rgba(170, 32, 24, 0.85); }
+
+.hl-off { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #0d0f12; text-align: center; padding-top: 30rem; }
+.hl-off-t { font-size: 5rem; letter-spacing: 0.25em; color: #c3ccd6; font-weight: 600; }
+
+/* =====================================================================
+   Homelab screen 4: information board
+   ===================================================================== */
+.lab { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #0f1216; padding: 3.5rem 4.5rem;
+  box-sizing: border-box; -ms-box-sizing: border-box; }
+.lab-h { height: 8rem; line-height: 8rem; white-space: nowrap; border-bottom: 1px solid #222830; }
+.lab-h b { font-size: 4.6rem; letter-spacing: 0.2em; color: #e9edf1; }
+.lab-host { font-size: 3.6rem; color: #8d98a4; margin-left: 3rem; }
+.pill { font-size: 3rem; font-weight: 600; padding: 0.4rem 2rem; border-radius: 2rem; margin-left: 2rem; vertical-align: 0.3rem; }
+.p-ok { background: #1f4d2e; color: #8fe3a8; }
+.p-warn { background: #5a4313; color: #ffd27a; }
+.p-crit, .p-down { background: #6b1d18; color: #ffb3ab; }
+.lab-age { float: right; font-size: 3rem; color: #5b6470; }
+.lab-age i { font-style: normal; }
+
+.lab-l { float: left; width: 47%; padding-right: 3%; margin-top: 2rem; }
+.lab-r { float: left; width: 50%; margin-top: 2rem; }
+.sec { font-size: 3rem; font-weight: 600; letter-spacing: 0.2em; color: #6f7a86; margin: 1.2rem 0 1.4rem; }
+.sec-n { float: right; letter-spacing: 0.05em; font-weight: 400; color: #8d98a4; }
+
+.meter { margin-bottom: 2.2rem; }
+.m-l { font-size: 3.6rem; color: #c3ccd6; }
+.m-v { float: right; font-size: 3.6rem; color: #e9edf1; font-weight: 600; }
+.m-v i { font-style: normal; }
+.m-bar { clear: both; height: 1.6rem; margin-top: 0.8rem; background: #232931; border-radius: 1rem; overflow: hidden; }
+.m-fill { height: 100%; width: 0; }
+.f-ok { background: #4fb87a; } .f-warn { background: #f2b84b; } .f-crit { background: #ff5a4f; } .f-unk { background: #555c66; }
+.m-sub { font-size: 2.8rem; color: #6f7a86; margin-top: 0.6rem; }
+.m-sub i { font-style: normal; }
+.kv { font-size: 3.4rem; color: #8d98a4; margin-bottom: 1.6rem; }
+.kv b { float: right; color: #e9edf1; font-weight: 600; }
+.kv.vol { margin-top: 2rem; font-size: 3.2rem; }
+.sm-ok, .sm-bad { font-size: 2.6rem; padding: 0 1rem; border-radius: 1rem; margin-left: 1rem; vertical-align: 0.3rem; }
+.sm-ok { color: #6f7a86; border: 1px solid #2c333d; }
+.sm-bad { color: #fff; background: #b3261e; }
+
+.arow { height: 5.6rem; line-height: 5.6rem; white-space: nowrap; border-bottom: 1px solid #1a1f26; font-size: 3.5rem; }
+.sw { display: inline-block; width: 1.8rem; height: 1.8rem; border-radius: 0.4rem; margin-right: 2rem; vertical-align: 0.1rem; }
+.an { color: #e3e8ee; display: inline-block; width: 36rem; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.dots { display: inline-block; width: 22rem; vertical-align: top; }
+.ad { display: inline-block; width: 2.2rem; height: 2.2rem; border-radius: 50%; margin-right: 1rem; vertical-align: 0; }
+.d-run { background: #4fb87a; } .d-deg { background: #f2b84b; } .d-down { background: #ff5a4f; } .d-off { background: #3d444e; }
+.ac { float: right; color: #8d98a4; }
+.r-down .an { color: #ff8a80; } .r-deg .an { color: #ffd27a; }
+.lab .ticker { height: 6.5rem; line-height: 6.5rem; }

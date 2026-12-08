@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-12-08T20:00:00Z",
+  "host": {"name": "demo-pi", "tempC": 72.4, "memPct": 61.2, "diskPct": 41, "uptime": "12d 3h 5m", "level": "WARN",
+           "problems": ["CPU at 72 °C"]},
+  "apps": [
+    {"id": "books/api", "name": "api", "namespace": "books", "state": "RUNNING", "color": 5219281, "detail": "1/1 ready", "source": "k3s"},
+    {"id": "books/frontend", "name": "frontend", "namespace": "books", "state": "RUNNING", "color": 5219281, "detail": "1/1 ready", "source": "k3s"},
+    {"id": "budget/api", "name": "api", "namespace": "budget", "state": "DEGRADED", "color": 10186198, "detail": "restarted 3x in 30 min", "source": "k3s", "restarts": 3},
+    {"id": "budget/ui", "name": "ui", "namespace": "budget", "state": "RUNNING", "color": 10186198, "detail": "1/1 ready", "source": "k3s"},
+    {"id": "media/jellyfin", "name": "jellyfin", "namespace": "media", "state": "OFFLINE", "color": 14721338, "detail": "scaled to 0", "source": "k3s"},
+    {"id": "receipts/api", "name": "api", "namespace": "receipts", "state": "DOWN", "color": 13723743, "detail": "0/1 ready", "source": "k3s"},
+    {"id": "receipts/worker", "name": "worker", "namespace": "receipts", "state": "RUNNING", "color": 13723743, "detail": "1/1 ready", "source": "k3s"},
+    {"id": "docker/photos_server", "name": "photos_server", "namespace": "docker", "state": "RUNNING", "color": 6271172, "detail": "healthy", "source": "docker"},
+    {"id": "docker/photos_db", "name": "photos_db", "namespace": "docker", "state": "RUNNING", "color": 6271172, "detail": "healthy", "source": "docker"}
+  ],
+  "drives": [
+    {"id": "media1", "name": "Media 1", "state": "OK", "usedPct": 15.9, "freeGB": 1944.6, "totalGB": 2313.4, "detail": "1.94 TB free", "smart": {"passed": true, "tempC": 44}},
+    {"id": "media2", "name": "Media 2", "state": "DEGRADED", "usedPct": 84, "freeGB": 370, "totalGB": 2313.4, "detail": "84% full", "smart": {"passed": true, "tempC": 51}},
+    {"id": "vault", "name": "Vault", "state": "CRIT", "usedPct": 40, "freeGB": 600, "totalGB": 1000, "detail": "2 pending sectors", "smart": {"passed": false, "tempC": 47}}
+  ],
+  "volumes": [
+    {"name": "books-data", "namespace": "books", "state": "OK", "phase": "Bound", "capacityGi": 1},
+    {"name": "budget-db", "namespace": "budget", "state": "OK", "phase": "Bound", "capacityGi": 2},
+    {"name": "receipts-files", "namespace": "receipts", "state": "OK", "phase": "Bound", "capacityGi": 10}
+  ],
+  "agents": []
+}

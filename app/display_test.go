@@ -83,7 +83,7 @@ func TestPomodoroSkipAndReset(t *testing.T) {
 }
 
 func newTestDisplay() *Display {
-	return NewDisplay(NewWeatherStore(defaultConfig.Cities, "fahrenheit"), time.Minute, t0)
+	return NewDisplay(NewWeatherStore(defaultConfig.Cities, "fahrenheit"), nil, time.Minute, t0)
 }
 
 func TestDisplayRotation(t *testing.T) {
@@ -234,5 +234,19 @@ func TestFlipClockMarkup(t *testing.T) {
 	h := d.Card(t0).HTML
 	if !strings.Contains(h, `data-flip="h"`) || !strings.Contains(h, `data-flip="m"`) || strings.Count(h, `class="h t flap ft"`) != 2 {
 		t.Fatalf("flip clock markup: %s", h)
+	}
+}
+
+func TestPreviewDoesNotRotate(t *testing.T) {
+	d := newTestDisplay()
+	c, ok := d.Preview(screenFocus, t0)
+	if !ok || c.Type != screenFocus {
+		t.Fatalf("preview: %+v", c)
+	}
+	if d.Card(t0).Type != screenWeather {
+		t.Fatal("preview changed the current screen")
+	}
+	if _, ok := d.Preview("nope", t0); ok {
+		t.Fatal("unknown screen previewed")
 	}
 }

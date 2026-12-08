@@ -12,6 +12,8 @@ import (
 const (
 	screenWeather = "weather"
 	screenFocus   = "focus"
+	screenMoon    = "moon"
+	screenLab     = "lab"
 )
 
 // Left half of the focus screen.
@@ -24,6 +26,7 @@ const (
 // the clock/timer toggle. All state is in memory for now.
 type Display struct {
 	weather *WeatherStore
+	moon    *MoonStore    // nil: no homelab screens
 	period  time.Duration // how long each screen shows before rotating
 
 	mu         sync.Mutex
@@ -34,11 +37,16 @@ type Display struct {
 	pomo       *Pomodoro
 }
 
-func NewDisplay(weather *WeatherStore, period time.Duration, now time.Time) *Display {
+func NewDisplay(weather *WeatherStore, moon *MoonStore, period time.Duration, now time.Time) *Display {
+	screens := []string{screenWeather, screenFocus}
+	if moon != nil {
+		screens = append(screens, screenMoon, screenLab)
+	}
 	return &Display{
 		weather:    weather,
+		moon:       moon,
 		period:     period,
-		screens:    []string{screenWeather, screenFocus},
+		screens:    screens,
 		shownSince: now,
 		left:       leftClock,
 		pomo:       NewPomodoro(),
@@ -105,6 +113,9 @@ type Card struct {
 	ScreenIndex int    `json:"screenIndex"`
 	ScreenCount int    `json:"screenCount"`
 	NextPollMs  int64  `json:"nextPollMs"`
+	// Patched into the current HTML on every poll without a redraw.
+	Values map[string]string `json:"values,omitempty"`
+	Widths map[string]string `json:"widths,omitempty"`
 }
 
 const maxPoll = 15 * time.Second
@@ -113,12 +124,40 @@ func (d *Display) Card(now time.Time) Card {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.rotate(now)
+	return d.card(d.idx, now)
+}
 
-	c := Card{Type: d.screens[d.idx], ScreenIndex: d.idx, ScreenCount: len(d.screens)}
+// Preview renders a screen by name without changing what the phone shows.
+func (d *Display) Preview(screen string, now time.Time) (Card, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.pomo.Advance(now)
+	for i, s := range d.screens {
+		if s == screen {
+			return d.card(i, now), true
+		}
+	}
+	return Card{}, false
+}
+
+func (d *Display) card(idx int, now time.Time) Card {
+	c := Card{Type: d.screens[idx], ScreenIndex: idx, ScreenCount: len(d.screens)}
 	switch c.Type {
 	case screenFocus:
 		c.HTML = renderFocus(d.left, d.pomo, now)
 		c.Version = "focus|" + d.left + "|" + d.pomo.Version()
+	case screenMoon, screenLab:
+		doc, fetched, err := d.moon.Latest()
+		var live liveValues
+		if c.Type == screenMoon {
+			c.HTML, c.Version, live = renderMoon(doc, err, now)
+		} else {
+			c.HTML, c.Version, live = renderLabInfo(doc, err, fetched, now)
+		}
+		if doc == nil && err != nil {
+			c.Version += err.Error()
+		}
+		c.Values, c.Widths = live.Values, live.Widths
 	default:
 		snap, ferr := d.weather.Latest()
 		c.HTML = renderWeather(snap, ferr, now)

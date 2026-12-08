@@ -138,7 +138,7 @@ func main() {
 	displayJS, _ := fs.ReadFile(web, "display.js")
 	displayCSS, _ := fs.ReadFile(web, "display.css")
 	// When the page assets or the card markup change, open displays reload themselves.
-	appVersion := shortHash(displayHTML, displayJS, displayCSS, []byte(focusTmpl.Tree.Root.String()), []byte(weatherTmpl.Tree.Root.String()))
+	appVersion := shortHash(displayHTML, displayJS, displayCSS, []byte(focusTmpl.Tree.Root.String()), []byte(weatherTmpl.Tree.Root.String()), []byte(robotSVG))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -152,7 +152,14 @@ func main() {
 			period = s
 		}
 	}
-	display := NewDisplay(store, period, time.Now())
+	// Homelab screens read moon-base's status API (the api Service's fixed
+	// ClusterIP, reachable from the node). DESK_MOONBASE=off hides them.
+	var moon *MoonStore
+	if src := envOr("DESK_MOONBASE", "http://10.43.77.77:8080/api/status"); src != "off" {
+		moon = NewMoonStore(src)
+		go moon.Run(ctx)
+	}
+	display := NewDisplay(store, moon, period, time.Now())
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -189,6 +196,17 @@ func main() {
 			return
 		}
 		writeDisplay(w, display, appVersion)
+	})
+	// Read-only: render one screen without touching the rotation.
+	mux.HandleFunc("GET /api/preview", func(w http.ResponseWriter, r *http.Request) {
+		c, ok := display.Preview(r.URL.Query().Get("screen"), time.Now())
+		if !ok {
+			http.Error(w, "unknown screen", http.StatusNotFound)
+			return
+		}
+		noStore(w)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(c)
 	})
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
 		snap, ferr := store.Latest()
