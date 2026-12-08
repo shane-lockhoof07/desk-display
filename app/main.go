@@ -137,8 +137,8 @@ func main() {
 	displayHTML, _ := fs.ReadFile(web, "display.html")
 	displayJS, _ := fs.ReadFile(web, "display.js")
 	displayCSS, _ := fs.ReadFile(web, "display.css")
-	// When the page assets change, open displays reload themselves.
-	appVersion := shortHash(displayHTML, displayJS, displayCSS)
+	// When the page assets or the card markup change, open displays reload themselves.
+	appVersion := shortHash(displayHTML, displayJS, displayCSS, []byte(focusTmpl.Tree.Root.String()), []byte(weatherTmpl.Tree.Root.String()))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -146,6 +146,13 @@ func main() {
 	store := NewWeatherStore(cfg.Cities, cfg.Units)
 	go store.Run(ctx)
 	polls := &pollLog{}
+	period := 60 * time.Second
+	if v := os.Getenv("DESK_ROTATE_SECONDS"); v != "" {
+		if s, err := time.ParseDuration(v + "s"); err == nil && s >= 5*time.Second {
+			period = s
+		}
+	}
+	display := NewDisplay(store, period, time.Now())
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -166,28 +173,22 @@ func main() {
 			}
 		}
 		polls.add(q.Get("session"), client)
-		snap, ferr := store.Latest()
-		now := time.Now()
-		html := renderWeather(snap, ferr, now)
-		cardVersion := "none"
-		if snap != nil {
-			cardVersion = shortHash([]byte(snap.FetchedAt.String()), []byte(fmt.Sprint(now.Sub(snap.FetchedAt) > 30*time.Minute)))
-		} else if ferr != nil {
-			cardVersion = shortHash([]byte(ferr.Error()))
+		writeDisplay(w, display, appVersion)
+	})
+	// Taps and swipes from the phone. Unauthenticated: LAN/tailnet only for now.
+	mux.HandleFunc("POST /api/action", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Action string `json:"action"`
 		}
-		_, offset := now.Zone()
-		noStore(w)
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
-			"app":           appVersion,
-			"serverEpochMs": now.UnixMilli(),
-			"utcOffsetMin":  offset / 60,
-			"card": map[string]any{
-				"type":    "weather",
-				"version": cardVersion,
-				"html":    html,
-			},
-		})
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		if err := display.Action(body.Action, time.Now()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeDisplay(w, display, appVersion)
 	})
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
 		snap, ferr := store.Latest()
@@ -218,6 +219,19 @@ func main() {
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+}
+
+func writeDisplay(w http.ResponseWriter, d *Display, appVersion string) {
+	now := time.Now()
+	_, offset := now.Zone()
+	noStore(w)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"app":           appVersion,
+		"serverEpochMs": now.UnixMilli(),
+		"utcOffsetMin":  offset / 60,
+		"card":          d.Card(now),
+	})
 }
 
 func noStoreHandler(h http.Handler) http.Handler {

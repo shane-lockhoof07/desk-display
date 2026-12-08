@@ -1,31 +1,38 @@
 /* ES5 only: IE11 Mobile (Windows Phone 8.1). No arrow functions, let/const,
    template literals, fetch or Promises. */
 (function () {
-  var POLL_MS = 15000;
+  var MAX_POLL_MS = 15000;
   var SESSION = String(new Date().getTime()).slice(-7);
   var appVersion = null;
   var cardVersion = null;
-  var serverDeltaMs = 0;
+  var serverDeltaMs = 0;  /* server clock minus phone clock */
+  var serverTzMin = null; /* the Pi's UTC offset; the phone's own zone is wrong */
   var lastOk = new Date().getTime();
+  var pollTimer = null;
+  var beeped = {};        /* phase ends we have already chimed for */
+
+  var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December"];
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
+  function serverNow() { return new Date().getTime() + serverDeltaMs; }
 
-  /* Size everything from the real window height: 1rem = 1% of it.
+  /* ---------- sizing: 1rem = 1% of the real window height ----------
      CSS vh units misbehave in IE11 Mobile full screen. */
   var lastH = 0;
   function fitToWindow() {
     var h = window.innerHeight || document.documentElement.clientHeight;
     var w = window.innerWidth || document.documentElement.clientWidth;
-    /* Keep tiles from overflowing on a narrow (portrait) window. */
-    var unit = Math.min(h / 100, w / 167);
+    var unit = Math.min(h / 100, w / 167); /* keep tiles inside a narrow window */
     if (h !== lastH || !document.documentElement.style.fontSize) {
       document.documentElement.style.fontSize = unit.toFixed(3) + "px";
       lastH = h;
     }
   }
 
-  /* Measure what the browser thinks 100vh is, for the /api/status report. */
+  /* What the browser measures, for /api/status. */
   function diag() {
     var probe = document.createElement("div");
     probe.style.cssText = "position:absolute;top:0;left:-9999px;width:1px;height:100vh";
@@ -37,59 +44,186 @@
       "&rem=" + document.documentElement.style.fontSize;
   }
 
-  function getJSON(url, cb) {
+  /* ---------- talking to the Pi ---------- */
+  function request(method, url, body, cb) {
     var r = new XMLHttpRequest();
     var sep = url.indexOf("?") >= 0 ? "&" : "?";
-    r.open("GET", url + sep + "_=" + new Date().getTime(), true);
+    r.open(method, url + sep + "_=" + new Date().getTime(), true);
     r.timeout = 10000;
     r.onreadystatechange = function () {
       if (r.readyState !== 4) { return; }
-      if (r.status !== 200) { cb(null); return; }
       var j = null;
-      try { j = JSON.parse(r.responseText); } catch (e) { j = null; }
+      if (r.status === 200) {
+        try { j = JSON.parse(r.responseText); } catch (e) { j = null; }
+      }
       cb(j);
     };
-    r.send();
+    if (body !== null) {
+      r.setRequestHeader("Content-Type", "application/json");
+      r.send(JSON.stringify(body));
+    } else {
+      r.send();
+    }
   }
 
-  /* Each city's local time is server UTC time plus that city's offset. */
-  function updateClocks() {
-    var nowUtc = new Date().getTime() + serverDeltaMs;
-    var els = document.querySelectorAll("[data-off]");
-    for (var i = 0; i < els.length; i++) {
-      var off = parseInt(els[i].getAttribute("data-off"), 10) || 0;
-      var d = new Date(nowUtc + off * 1000);
-      els[i].innerHTML = pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
+  function schedulePoll(ms) {
+    if (pollTimer) { clearTimeout(pollTimer); }
+    pollTimer = setTimeout(poll, ms);
+  }
+
+  function apply(j) {
+    if (!j) { schedulePoll(5000); return; }
+    lastOk = new Date().getTime();
+    serverDeltaMs = j.serverEpochMs - new Date().getTime();
+    serverTzMin = j.utcOffsetMin;
+    if (appVersion === null) {
+      appVersion = j.app;
+    } else if (j.app !== appVersion) {
+      window.location.reload(true); /* new page code deployed */
+      return;
     }
+    var c = j.card;
+    if (c && c.version !== cardVersion) {
+      cardVersion = c.version;
+      $("stage").innerHTML = c.html;
+      renderDots(c.screenIndex, c.screenCount);
+    }
+    updateTime();
+    schedulePoll(Math.min(Math.max(c && c.nextPollMs ? c.nextPollMs : MAX_POLL_MS, 1000), MAX_POLL_MS));
   }
 
   function poll() {
     fitToWindow();
-    getJSON("/api/display?session=" + SESSION + diag(), function (j) {
-      if (!j) { return; }
-      lastOk = new Date().getTime();
-      serverDeltaMs = j.serverEpochMs - new Date().getTime();
-      if (appVersion === null) {
-        appVersion = j.app;
-      } else if (j.app !== appVersion) {
-        window.location.reload(true); /* new page code deployed */
-        return;
+    request("GET", "/api/display?session=" + SESSION + diag(), null, apply);
+  }
+
+  function sendAction(action) {
+    request("POST", "/api/action", { action: action }, apply);
+  }
+
+  function renderDots(index, count) {
+    var html = "";
+    for (var i = 0; i < count; i++) { html += "<span" + (i === index ? " class='on'" : "") + "></span>"; }
+    $("dots").innerHTML = count > 1 ? html : "";
+  }
+
+  /* ---------- everything that ticks ---------- */
+  function mmss(ms) {
+    var s = Math.ceil(ms / 1000); /* round up, so 0:00 means done */
+    if (s < 0) { s = 0; }
+    return Math.floor(s / 60) + ":" + pad(s % 60);
+  }
+
+  function each(selector, fn) {
+    var els = document.querySelectorAll(selector);
+    for (var i = 0; i < els.length; i++) { fn(els[i]); }
+  }
+
+  function updateTime() {
+    var now = serverNow();
+    /* weather tiles: server UTC time plus each city's offset */
+    each("[data-off]", function (el) {
+      var d = new Date(now + (parseInt(el.getAttribute("data-off"), 10) || 0) * 1000);
+      el.innerHTML = pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
+    });
+    /* desk clock: the Pi's local time */
+    var tz = serverTzMin === null ? -new Date().getTimezoneOffset() : serverTzMin;
+    var local = new Date(now + tz * 60000); /* read with UTC getters */
+    each("[data-clock]", function (el) {
+      var kind = el.getAttribute("data-clock");
+      if (kind === "hm") { el.innerHTML = pad(local.getUTCHours()) + ":" + pad(local.getUTCMinutes()); }
+      else if (kind === "s") { el.innerHTML = pad(local.getUTCSeconds()); }
+      else if (kind === "date") {
+        el.innerHTML = DAYS[local.getUTCDay()] + ", " + MONTHS[local.getUTCMonth()] + " " + local.getUTCDate();
       }
-      if (j.card && j.card.version !== cardVersion) {
-        cardVersion = j.card.version;
-        $("stage").innerHTML = j.card.html;
+    });
+    /* pomodoro countdowns and progress bar */
+    each("[data-end]", function (el) {
+      var end = parseInt(el.getAttribute("data-end"), 10);
+      var left = end - now;
+      el.innerHTML = mmss(left);
+      if (left <= 0 && !beeped[end]) {
+        beeped[end] = true;
+        chime();
+        schedulePoll(400); /* fetch the next phase */
       }
-      updateClocks();
+    });
+    each("[data-bar-end]", function (el) {
+      var end = parseInt(el.getAttribute("data-bar-end"), 10);
+      var total = parseInt(el.getAttribute("data-bar-total"), 10) || 1;
+      var pct = 100 * (total - (end - now)) / total;
+      el.style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + "%";
     });
   }
 
   function tick() {
     fitToWindow(); /* cheap; catches size changes the events miss */
-    updateClocks();
-    var down = new Date().getTime() - lastOk > POLL_MS * 3;
-    $("dot").className = down ? "dot on" : "dot";
+    updateTime();
+    $("dot").className = new Date().getTime() - lastOk > MAX_POLL_MS * 3 ? "dot on" : "dot";
   }
 
+  /* Three beeps. Works only after the first tap has unlocked audio. */
+  function chime() {
+    var n = 0;
+    function one() {
+      try {
+        var a = document.createElement("audio");
+        a.src = "/static/beep.mp3";
+        a.play();
+      } catch (e) { /* no audio */ }
+      n += 1;
+      if (n < 3) { setTimeout(one, 700); }
+    }
+    one();
+  }
+
+  /* ---------- touch: swipe to change screen, tap for actions ---------- */
+  var downX = null, downY = null;
+  function point(e) {
+    if (e.touches && e.touches.length) { return e.touches[0]; }
+    if (e.changedTouches && e.changedTouches.length) { return e.changedTouches[0]; }
+    return e;
+  }
+  function onDown(e) {
+    var p = point(e);
+    downX = p.clientX; downY = p.clientY;
+  }
+  function onUp(e) {
+    if (downX === null) { return; }
+    var p = point(e);
+    var dx = p.clientX - downX, dy = p.clientY - downY;
+    downX = null;
+    var minSwipe = window.innerWidth * 0.12;
+    if (Math.abs(dx) > minSwipe && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      sendAction(dx < 0 ? "next" : "prev");
+      return;
+    }
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+      /* A tap: the innermost element with data-action wins (a button before its pane). */
+      var el = e.target;
+      while (el && el !== document.body) {
+        var action = el.getAttribute && el.getAttribute("data-action");
+        if (action) {
+          if (el.className.indexOf("btn") >= 0) { el.className += " pressed"; }
+          sendAction(action);
+          return;
+        }
+        el = el.parentNode;
+      }
+    }
+  }
+  if (window.PointerEvent) {
+    document.addEventListener("pointerdown", onDown, false);
+    document.addEventListener("pointerup", onUp, false);
+  } else if (window.MSPointerEvent) {
+    document.addEventListener("MSPointerDown", onDown, false);
+    document.addEventListener("MSPointerUp", onUp, false);
+  } else {
+    document.addEventListener("mousedown", onDown, false);
+    document.addEventListener("mouseup", onUp, false);
+  }
+
+  /* ---------- first tap: full screen and unlock audio ---------- */
   var hintTimer = null;
   function showTapHint() {
     $("tap").className = "";
@@ -98,8 +232,6 @@
       if ($("tap").className !== "gone") { $("tap").className = "quiet"; }
     }, 6000);
   }
-
-  /* One tap: full screen, and unlock audio for later alarms. */
   $("tap").onclick = function () {
     var el = document.documentElement;
     try {
@@ -113,20 +245,16 @@
     } catch (e2) { /* no audio */ }
     $("tap").className = "gone";
   };
-  /* Leaving full screen brings the hint back. */
-  if (document.addEventListener) {
-    document.addEventListener("MSFullscreenChange", function () {
-      if (!document.msFullscreenElement) { showTapHint(); }
-      fitToWindow();
-      setTimeout(fitToWindow, 300);
-      setTimeout(poll, 1500); /* report the new size straight away */
-    }, false);
-    window.addEventListener("resize", fitToWindow, false);
-  }
+  document.addEventListener("MSFullscreenChange", function () {
+    if (!document.msFullscreenElement) { showTapHint(); }
+    fitToWindow();
+    setTimeout(fitToWindow, 300);
+    schedulePoll(1500); /* report the new size straight away */
+  }, false);
+  window.addEventListener("resize", fitToWindow, false);
 
   fitToWindow();
   showTapHint();
   poll();
-  setInterval(poll, POLL_MS);
-  setInterval(tick, 1000);
+  setInterval(tick, 500);
 })();

@@ -1,0 +1,240 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"html/template"
+	"sync"
+	"time"
+)
+
+// Screens in rotation order.
+const (
+	screenWeather = "weather"
+	screenFocus   = "focus"
+)
+
+// Left half of the focus screen.
+const (
+	leftClock = "clock"
+	leftTimer = "timer"
+)
+
+// Display holds everything the phone shows: which screen is up, the timer and
+// the clock/timer toggle. All state is in memory for now.
+type Display struct {
+	weather *WeatherStore
+	period  time.Duration // how long each screen shows before rotating
+
+	mu         sync.Mutex
+	screens    []string
+	idx        int
+	shownSince time.Time
+	left       string
+	pomo       *Pomodoro
+}
+
+func NewDisplay(weather *WeatherStore, period time.Duration, now time.Time) *Display {
+	return &Display{
+		weather:    weather,
+		period:     period,
+		screens:    []string{screenWeather, screenFocus},
+		shownSince: now,
+		left:       leftClock,
+		pomo:       NewPomodoro(),
+	}
+}
+
+// pinned: a running or paused timer keeps the focus screen up.
+func (d *Display) pinned() bool {
+	return d.screens[d.idx] == screenFocus && !d.pomo.Idle()
+}
+
+// rotate moves to the next screen when the current one has had its time.
+func (d *Display) rotate(now time.Time) {
+	d.pomo.Advance(now)
+	if d.pinned() {
+		d.shownSince = now // the full period starts again once unpinned
+		return
+	}
+	if now.Sub(d.shownSince) >= d.period {
+		d.idx = (d.idx + 1) % len(d.screens)
+		d.shownSince = now
+	}
+}
+
+func (d *Display) show(i int, now time.Time) {
+	n := len(d.screens)
+	d.idx = ((i % n) + n) % n
+	d.shownSince = now
+}
+
+// Action applies a tap or swipe from the phone (or later, the control page).
+func (d *Display) Action(action string, now time.Time) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.pomo.Advance(now)
+	switch action {
+	case "next":
+		d.show(d.idx+1, now)
+	case "prev":
+		d.show(d.idx-1, now)
+	case "toggle-left":
+		if d.left == leftClock {
+			d.left = leftTimer
+		} else {
+			d.left = leftClock
+		}
+		d.shownSince = now
+	case "pomo-start", "pomo-pause", "pomo-resume", "pomo-reset", "pomo-skip":
+		d.left = leftTimer
+		d.shownSince = now
+		return d.pomo.Do(action[len("pomo-"):], now)
+	default:
+		return fmt.Errorf("unknown action %q", action)
+	}
+	return nil
+}
+
+// Card is one screen's worth of HTML for the phone.
+type Card struct {
+	Type        string `json:"type"`
+	Version     string `json:"version"`
+	HTML        string `json:"html"`
+	ScreenIndex int    `json:"screenIndex"`
+	ScreenCount int    `json:"screenCount"`
+	NextPollMs  int64  `json:"nextPollMs"`
+}
+
+const maxPoll = 15 * time.Second
+
+func (d *Display) Card(now time.Time) Card {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.rotate(now)
+
+	c := Card{Type: d.screens[d.idx], ScreenIndex: d.idx, ScreenCount: len(d.screens)}
+	switch c.Type {
+	case screenFocus:
+		c.HTML = renderFocus(d.left, d.pomo, now)
+		c.Version = "focus|" + d.left + "|" + d.pomo.Version()
+	default:
+		snap, ferr := d.weather.Latest()
+		c.HTML = renderWeather(snap, ferr, now)
+		c.Version = "weather|none"
+		if snap != nil {
+			c.Version = "weather|" + snap.FetchedAt.String() + fmt.Sprint(now.Sub(snap.FetchedAt) > 30*time.Minute)
+		} else if ferr != nil {
+			c.Version = "weather|" + ferr.Error()
+		}
+	}
+	c.Version = shortHash([]byte(c.Version))
+
+	// Poll again when something is due: a rotation, or the timer's phase end.
+	next := maxPoll
+	if !d.pinned() {
+		next = min(next, d.period-now.Sub(d.shownSince))
+	}
+	if d.pomo.Running {
+		next = min(next, d.pomo.EndsAt.Sub(now)+300*time.Millisecond)
+	}
+	c.NextPollMs = max(next, time.Second).Milliseconds()
+	return c
+}
+
+// ---------- focus screen rendering ----------
+
+type focusView struct {
+	Left      string
+	Phase     string // label, e.g. "FOCUS 2 OF 4"
+	PhaseKey  string // focus, short or long (CSS class)
+	Running   bool
+	Idle      bool
+	EndsAtMs  int64  // when running
+	TotalMs   int64  // length of the phase, for the progress bar
+	LeftText  string // mm:ss, server's view (paused or idle)
+	ProgressP int    // percent done, server's view
+	Mini      string // one-line timer status shown under the clock
+}
+
+func mmss(d time.Duration) string {
+	s := int((d + 999*time.Millisecond) / time.Second) // round up, so 0:00 means done
+	return fmt.Sprintf("%d:%02d", s/60, s%60)
+}
+
+func renderFocus(left string, p *Pomodoro, now time.Time) string {
+	total := p.dur(p.Phase)
+	remaining := p.TimeLeft(now)
+	v := focusView{
+		Left:     left,
+		Running:  p.Running,
+		Idle:     p.Idle(),
+		TotalMs:  total.Milliseconds(),
+		LeftText: mmss(remaining),
+		PhaseKey: p.Phase,
+	}
+	if total > 0 {
+		v.ProgressP = int(100 * (total - remaining) / total)
+	}
+	if p.Running {
+		v.EndsAtMs = p.EndsAt.UnixMilli()
+	}
+	switch p.Phase {
+	case phaseFocus:
+		n := 1
+		if p.LongEvery > 0 {
+			n = p.Completed%p.LongEvery + 1
+		}
+		v.Phase = fmt.Sprintf("FOCUS %d OF %d", n, p.LongEvery)
+	case phaseShort:
+		v.Phase = "SHORT BREAK"
+	case phaseLong:
+		v.Phase = "LONG BREAK"
+	}
+	if !v.Idle {
+		state := "left"
+		if !p.Running {
+			state = "paused"
+		}
+		v.Mini = template.HTMLEscapeString(v.Phase) + " &middot; " + state
+	}
+	var buf bytes.Buffer
+	if err := focusTmpl.Execute(&buf, v); err != nil {
+		return `<div class="msg">render error</div>`
+	}
+	return buf.String()
+}
+
+var focusTmpl = template.Must(template.New("focus").Funcs(template.FuncMap{
+	"safe": func(s string) template.HTML { return template.HTML(s) },
+}).Parse(`<div class="focus">
+<div class="pane left t-{{.PhaseKey}}" data-action="toggle-left">
+{{- if eq .Left "clock"}}
+  <div class="clock"><span data-clock="hm">--:--</span><span class="sec" data-clock="s">00</span></div>
+  <div class="cdate" data-clock="date"></div>
+  {{- if .Mini}}
+  <div class="mini">{{safe .Mini}} <b {{if .Running}}data-end="{{.EndsAtMs}}"{{end}}>{{.LeftText}}</b></div>
+  {{- end}}
+  <div class="hint">tap for timer</div>
+{{- else}}
+  <div class="phase {{.PhaseKey}}">{{.Phase}}</div>
+  <div class="count{{if not .Running}}{{if not .Idle}} paused{{end}}{{end}}" {{if .Running}}data-end="{{.EndsAtMs}}"{{end}}>{{.LeftText}}</div>
+  <div class="bar"><div class="fill" style="width:{{.ProgressP}}%" {{if .Running}}data-bar-end="{{.EndsAtMs}}" data-bar-total="{{.TotalMs}}"{{end}}></div></div>
+  <div class="btns">
+    {{- if .Running}}<div class="btn primary" data-action="pomo-pause">Pause</div>
+    {{- else if .Idle}}<div class="btn primary" data-action="pomo-start">Start</div>
+    {{- else}}<div class="btn primary" data-action="pomo-resume">Resume</div>{{end}}
+    <div class="btn" data-action="pomo-reset">Reset</div>
+    <div class="btn" data-action="pomo-skip">Skip</div>
+  </div>
+  <div class="hint">tap for clock</div>
+{{- end}}
+</div>
+<div class="pane right">
+  <div class="todo-h">TO-DO <span class="soon">coming soon</span></div>
+  <div class="todo-i"><span class="box"></span>Sample: water the plants</div>
+  <div class="todo-i"><span class="box"></span>Sample: review homelab backups</div>
+  <div class="todo-i done"><span class="box"></span>Sample: set up desk display</div>
+  <div class="todo-note">Your list will be managed from the control page.</div>
+</div>
+</div>`))

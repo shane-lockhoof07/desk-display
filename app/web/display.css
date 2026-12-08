@@ -67,6 +67,68 @@ html:-ms-fullscreen { width: 100%; height: 100%; overflow: hidden; }
 .stale .updated { display: block; }
 .msg { padding: 6rem; font-size: 6rem; color: #aab4bf; }
 
+/* ---------- focus screen: clock or pomodoro | to-do ---------- */
+.focus { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+.pane {
+  float: left; width: 50%; height: 100%; position: relative; overflow: hidden;
+  box-sizing: border-box; -ms-box-sizing: border-box; padding: 6rem 5rem;
+}
+.pane.left { background: #15191e; text-align: center; }
+.pane.right { background: #111418; border-left: 1px solid #0d0f12; }
+.hint {
+  position: absolute; left: 0; right: 0; bottom: 5rem;
+  font-size: 3.6rem; color: #4d5661; letter-spacing: 0.05em;
+}
+
+/* clock: about 69rem wide fits the 73rem pane */
+.clock { margin-top: 12rem; font-size: 24rem; line-height: 26rem; font-weight: 300; white-space: nowrap; }
+.clock .sec { font-size: 7rem; color: #6b7480; vertical-align: top; margin-left: 1rem; }
+.cdate { font-size: 5.6rem; line-height: 8rem; color: #aab4bf; }
+.mini { margin-top: 4rem; font-size: 4.4rem; color: #8d98a4; }
+.mini b { color: #e9edf1; font-weight: 600; }
+
+/* pomodoro */
+.phase { margin-top: 6rem; font-size: 5rem; line-height: 7rem; font-weight: 600; letter-spacing: 0.1em; }
+.phase.focus { color: #ff8a65; }
+.phase.short, .phase.long { color: #6fcf97; }
+.count { font-size: 24rem; line-height: 27rem; font-weight: 300; white-space: nowrap; }
+.count.paused { color: #6b7480; }
+.bar { height: 1.8rem; margin: 2rem 2rem 9rem; background: #262c34; border-radius: 1rem; overflow: hidden; }
+.fill { height: 100%; background: #ff8a65; }
+.btns { white-space: nowrap; }
+.btn {
+  display: inline-block; height: 14rem; line-height: 14rem; width: 18rem; margin: 0 0.8rem;
+  font-size: 4.8rem; color: #c3ccd6; background: #262c34; border-radius: 2rem;
+}
+.btn.primary { width: 30rem; color: #0d0f12; background: #ff8a65; font-weight: 600; }
+.btn.pressed { opacity: 0.5; }
+
+/* to-do placeholder */
+.todo-h { font-size: 5rem; line-height: 8rem; font-weight: 600; letter-spacing: 0.1em; color: #c3ccd6; margin-bottom: 3rem; }
+.soon {
+  font-size: 3.4rem; font-weight: 400; letter-spacing: 0.02em; color: #8d98a4;
+  border: 1px solid #3a414a; border-radius: 2rem; padding: 0.4rem 2rem; margin-left: 2rem; vertical-align: middle;
+}
+.todo-i {
+  font-size: 5.2rem; line-height: 12rem; color: #e9edf1; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; border-bottom: 1px solid #1f242b;
+}
+.todo-i .box {
+  display: inline-block; width: 4.4rem; height: 4.4rem; margin-right: 3rem; vertical-align: -0.6rem;
+  border: 2px solid #5b6470; border-radius: 1rem;
+}
+.todo-i.done { color: #5b6470; text-decoration: line-through; }
+.todo-i.done .box { background: #5b6470; }
+.todo-note { position: absolute; left: 5rem; right: 5rem; bottom: 5rem; font-size: 3.6rem; color: #4d5661; }
+
+/* ---------- screen indicator ---------- */
+#dots { position: absolute; left: 0; right: 0; bottom: 1.4rem; text-align: center; pointer-events: none; }
+#dots span {
+  display: inline-block; width: 1.6rem; height: 1.6rem; margin: 0 0.8rem;
+  border-radius: 50%; background: #2e353e;
+}
+#dots span.on { background: #8d98a4; }
+
 /* ---------- connection dot: shows only when polling fails ---------- */
 .dot {
   position: absolute; left: 1.2rem; bottom: 1.2rem; width: 2.4rem; height: 2.4rem;
@@ -89,3 +151,6 @@ html:-ms-fullscreen { width: 100%; height: 100%; overflow: hidden; }
 #tap.gone { display: none; }
 /* After a few seconds only the hint hides; the whole screen stays tappable. */
 #tap.quiet span { display: none; }
+
+/* breaks are green instead of orange */
+.t-short .fill, .t-long .fill, .t-short .btn.primary, .t-long .btn.primary { background: #6fcf97; }
