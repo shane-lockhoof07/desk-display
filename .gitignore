@@ -1,0 +1,4 @@
+﻿desk-display-arm64
+*.exe
+*.log
+probe/data/

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="msapplication-TileColor" content="#111111">
+<title>Desk probe</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #0d0f12; color: #e8e8e8;
+    font-family: "Segoe UI", "Segoe WP", Arial, sans-serif; -ms-touch-action: manipulation; }
+  #wrap { padding: 8px 12px; }
+  #clock { font-size: 64px; font-weight: 300; line-height: 1; letter-spacing: 1px; }
+  #date { font-size: 16px; color: #9aa3ad; margin-bottom: 6px; }
+  #status { font-size: 14px; margin: 4px 0; }
+  .ok { color: #6fcf7f; } .bad { color: #ff7a6b; } .warn { color: #f2c94c; }
+  #btns { margin: 8px 0; }
+  button { background: #2a3038; color: #fff; border: 1px solid #4a525c; padding: 8px 14px;
+    font-size: 15px; margin-right: 8px; }
+  #results { font-size: 11px; color: #9aa3ad; -ms-column-count: 2; column-count: 2; }
+  #flextest { display: -ms-flexbox; display: flex; }
+  #flextest div { -ms-flex: 1; flex: 1; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="clock">--:--</div>
+  <div id="date"></div>
+  <div id="status">starting...</div>
+  <div id="btns">
+    <button id="soundBtn" type="button">Test sound</button>
+    <button id="rerunBtn" type="button">Re-run tests</button>
+    <button id="fsBtn" type="button">Full screen</button>
+    <button id="scrollBtn" type="button">Scroll trick</button>
+  </div>
+  <div id="fsinfo" style="font-size:12px;color:#9aa3ad"></div>
+  <div id="flextest"><div id="fa">a</div><div id="fb">b</div></div>
+  <div id="results"></div>
+</div>
+<script>
+/* ES5 only. No arrow functions, let/const, template literals, fetch or Promises. */
+(function () {
+  var SESSION = String(new Date().getTime()).slice(-7);
+  var PING_MS = 10000;
+  var seq = 0, okCount = 0, failCount = 0, lastTick = new Date().getTime(), maxDrift = 0;
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return n < 10 ? "0" + n : String(n); }
+
+  function xhr(method, url, body, cb) {
+    var r = new XMLHttpRequest();
+    var sep = url.indexOf("?") >= 0 ? "&" : "?";
+    r.open(method, url + sep + "_=" + new Date().getTime(), true);
+    r.timeout = 8000;
+    r.onreadystatechange = function () {
+      if (r.readyState === 4) { if (cb) { cb(r.status === 200, r); } }
+    };
+    if (body !== null) {
+      r.setRequestHeader("Content-Type", "application/json");
+      r.send(JSON.stringify(body));
+    } else {
+      r.send();
+    }
+  }
+
+  function event(type, detail) { xhr("POST", "/event", { type: type, detail: detail, session: SESSION }, null); }
+
+  /* ---------- capability tests ---------- */
+  function tryEval(src) { try { return eval(src) !== undefined ? "yes" : "yes"; } catch (e) { return "no"; } }
+  function cssSupports(prop, value) {
+    var el = document.createElement("div");
+    try { el.style[prop] = value; } catch (e) { return "no"; }
+    return el.style[prop] ? "yes" : "no";
+  }
+
+  function runTests() {
+    var r = {};
+    var n = window.navigator;
+    r.userAgent = n.userAgent;
+    r.screen = screen.width + "x" + screen.height;
+    r.viewport = window.innerWidth + "x" + window.innerHeight;
+    r.devicePixelRatio = window.devicePixelRatio || "n/a";
+    r.orientation = window.innerWidth > window.innerHeight ? "landscape" : "portrait";
+    r.documentMode = document.documentMode || "n/a";
+
+    r.js_json = typeof JSON !== "undefined" ? "yes" : "no";
+    r.js_promise = typeof Promise !== "undefined" ? "yes" : "no";
+    r.js_fetch = typeof window.fetch !== "undefined" ? "yes" : "no";
+    r.js_arrow = tryEval("(function(){ return eval('(x => x)'); })()");
+    r.js_let = tryEval("(function(){ return eval('let a = 1; a'); })()");
+    r.js_template = tryEval("(function(){ return eval('`t`'); })()");
+    r.js_class = tryEval("(function(){ return eval('(class A {})'); })()");
+    r.js_requestAnimationFrame = window.requestAnimationFrame ? "yes" : "no";
+    r.js_addEventListener = document.addEventListener ? "yes" : "no";
+    r.js_querySelector = document.querySelector ? "yes" : "no";
+    r.js_classList = document.body.classList ? "yes" : "no";
+
+    try { localStorage.setItem("probe", "1"); r.localStorage = localStorage.getItem("probe") === "1" ? "yes" : "no"; }
+    catch (e) { r.localStorage = "no (" + e.message + ")"; }
+    r.websocket = typeof WebSocket !== "undefined" ? "yes" : "no";
+    r.eventSource = typeof EventSource !== "undefined" ? "yes" : "no";
+    r.visibilityApi = typeof document.hidden !== "undefined" ? "yes" :
+      (typeof document.msHidden !== "undefined" ? "ms-prefixed" : "no");
+    r.wakeLock = n.wakeLock ? "yes" : "no";
+    r.vibrate = n.vibrate ? "yes" : "no";
+    r.fullscreenApi = (document.documentElement.requestFullscreen || document.documentElement.msRequestFullscreen) ? "yes" : "no";
+    r.notifications = typeof Notification !== "undefined" ? "yes" : "no";
+
+    var a = document.createElement("audio");
+    r.audio_element = a.canPlayType ? "yes" : "no";
+    if (a.canPlayType) {
+      r.audio_wav = a.canPlayType("audio/wav") || "no";
+      r.audio_mp3 = a.canPlayType("audio/mpeg") || "no";
+      r.audio_ogg = a.canPlayType("audio/ogg") || "no";
+    }
+    r.webAudio = (window.AudioContext || window.webkitAudioContext) ? "yes" : "no";
+
+    var fa = $("fa"), fb = $("fb");
+    r.css_flexbox_layout = (fa.offsetTop === fb.offsetTop && fb.offsetLeft > fa.offsetLeft) ? "yes" : "no";
+    r.css_grid = cssSupports("display", "grid") === "yes" ? "yes" : "no";
+    r.css_msGrid = cssSupports("display", "-ms-grid");
+    r.css_transition = cssSupports("transition", "opacity 1s");
+    r.css_animation = cssSupports("animationName", "x");
+    r.css_transform = cssSupports("transform", "rotate(10deg)");
+    r.css_calc = cssSupports("width", "calc(10px + 1em)");
+    r.css_vw = cssSupports("width", "10vw");
+    r.css_columns = cssSupports("columnCount", "2");
+    r.css_variables = cssSupports("color", "var(--x)");
+    r.svg_inline = (document.createElementNS && document.createElementNS("http://www.w3.org/2000/svg", "svg").createSVGRect) ? "yes" : "no";
+    r.canvas = !!document.createElement("canvas").getContext ? "yes" : "no";
+    r.tzOffsetMin = new Date().getTimezoneOffset();
+    r.intl = typeof Intl !== "undefined" ? "yes" : "no";
+    r.session = SESSION;
+
+    var html = [];
+    for (var k in r) { if (r.hasOwnProperty(k)) { html.push("<div>" + k + ": " + String(r[k]).replace(/</g, "&lt;") + "</div>"); } }
+    $("results").innerHTML = html.join("");
+    $("flextest").style.display = "none";
+    xhr("POST", "/report", r, function (ok) { setStatus(ok ? "report sent" : "report FAILED", ok ? "ok" : "bad"); });
+  }
+
+  /* ---------- clock, heartbeat, suspend detection ---------- */
+  var statusMsg = "", statusCls = "";
+  function setStatus(msg, cls) { statusMsg = msg; statusCls = cls || ""; renderStatus(); }
+  function renderStatus() {
+    $("status").className = statusCls;
+    $("status").innerHTML = statusMsg + " &middot; pings ok " + okCount + " / failed " + failCount +
+      " &middot; session " + SESSION;
+  }
+
+  /* Clock follows the Pi's time and time zone, not the phone's settings. */
+  var serverDeltaMs = 0, serverTzMin = null;
+  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function tick() {
+    var t = new Date().getTime();
+    var gap = t - lastTick;
+    if (gap > 5000) { event("suspended", "timer paused for " + Math.round(gap / 1000) + "s"); }
+    if (gap - 1000 > maxDrift) { maxDrift = gap - 1000; }
+    lastTick = t;
+    var tz = serverTzMin === null ? -new Date().getTimezoneOffset() : serverTzMin;
+    var d = new Date(t + serverDeltaMs + tz * 60000); /* read with UTC getters */
+    $("clock").innerHTML = pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) +
+      "<span style='font-size:28px;color:#6b7480'>:" + pad(d.getUTCSeconds()) + "</span>";
+    $("date").innerHTML = DAYS[d.getUTCDay()] + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCDate() +
+      (serverTzMin === null ? " (phone time)" : " (Pi time)");
+  }
+
+  function ping() {
+    seq += 1;
+    var hidden = typeof document.hidden !== "undefined" ? document.hidden : document.msHidden;
+    xhr("GET", "/ping?session=" + SESSION + "&seq=" + seq + "&hidden=" + hidden + "&drift=" + maxDrift +
+      "&vp=" + window.innerWidth + "x" + window.innerHeight, null, function (ok, r) {
+      if (ok) {
+        okCount += 1; setStatus("connected", "ok");
+        try {
+          var j = JSON.parse(r.responseText);
+          if (j.epochMs) { serverDeltaMs = j.epochMs - new Date().getTime(); serverTzMin = j.utcOffsetMin; }
+        } catch (e) { /* keep phone time */ }
+      } else { failCount += 1; setStatus("ping failed", "bad"); }
+    });
+    maxDrift = 0;
+  }
+
+  function onVisibility() {
+    var hidden = typeof document.hidden !== "undefined" ? document.hidden : document.msHidden;
+    event("visibility", hidden ? "hidden" : "visible");
+  }
+  if (document.addEventListener) {
+    document.addEventListener("visibilitychange", onVisibility, false);
+    document.addEventListener("msvisibilitychange", onVisibility, false);
+    window.addEventListener("resize", function () { event("resize", window.innerWidth + "x" + window.innerHeight); }, false);
+  }
+  window.onerror = function (msg, url, line) { event("js-error", msg + " @" + line); };
+
+  $("soundBtn").onclick = function () {
+    var a = document.createElement("audio");
+    var done = false;
+    a.onplaying = function () { if (!done) { done = true; event("sound", "playing (tap-initiated)"); } };
+    a.onerror = function () { if (!done) { done = true; event("sound", "error code " + (a.error ? a.error.code : "?")); } };
+    a.src = "/beep.mp3?_=" + new Date().getTime();
+    try { a.play(); } catch (e) { event("sound", "play() threw " + e.message); }
+    setTimeout(function () {
+      if (!done) { event("sound", "no playing event after 3s"); }
+      /* Untapped playback: tells us whether a timer-triggered sound (alarm) is allowed. */
+      var b = document.createElement("audio");
+      b.onplaying = function () { event("sound-auto", "timer-initiated play WORKED"); };
+      b.onerror = function () { event("sound-auto", "timer-initiated play error"); };
+      b.src = "/beep.mp3?auto=1&_=" + new Date().getTime();
+      try { b.play(); } catch (e) { event("sound-auto", "play() threw " + e.message); }
+    }, 4000);
+  };
+  $("rerunBtn").onclick = function () { $("flextest").style.display = ""; runTests(); };
+
+  function vp() { return window.innerWidth + "x" + window.innerHeight; }
+  function reportViewport(label) {
+    setTimeout(function () {
+      var fsEl = document.msFullscreenElement || document.fullscreenElement;
+      var msg = label + ": viewport " + vp() + ", fullscreenElement=" + (fsEl ? fsEl.tagName : "none");
+      $("fsinfo").innerHTML = msg;
+      event("fullscreen", msg);
+    }, 1500);
+  }
+  $("fsBtn").onclick = function () {
+    var el = document.documentElement;
+    var before = vp();
+    try {
+      if (el.msRequestFullscreen) { el.msRequestFullscreen(); }
+      else if (el.requestFullscreen) { el.requestFullscreen(); }
+      else { event("fullscreen", "no request method"); return; }
+      event("fullscreen", "requested, viewport before " + before);
+    } catch (e) { event("fullscreen", "threw " + e.message); }
+    reportViewport("after msRequestFullscreen");
+  };
+  if (document.addEventListener) {
+    document.addEventListener("MSFullscreenError", function () { event("fullscreen", "MSFullscreenError"); }, false);
+    document.addEventListener("MSFullscreenChange", function () { event("fullscreen", "MSFullscreenChange " + vp()); }, false);
+  }
+  /* WP8.1 Update hides IE's address bar when the page scrolls down. */
+  $("scrollBtn").onclick = function () {
+    var before = vp();
+    document.body.style.minHeight = (window.innerHeight * 2) + "px";
+    window.scrollTo(0, 1);
+    setTimeout(function () { window.scrollTo(0, 1); }, 300);
+    event("scroll-trick", "applied, viewport before " + before);
+    reportViewport("after scroll trick");
+  };
+
+  event("load", "page loaded, session " + SESSION);
+  tick(); setInterval(tick, 1000);
+  runTests();
+  ping(); setInterval(ping, PING_MS);
+})();
+</script>
+</body>
+</html>

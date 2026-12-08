@@ -1,0 +1,65 @@
+/* Target: IE11 Mobile, landscape full screen is about 480x288 CSS px.
+   Sizes use vh so the layout also fits with the browser bars showing (480x245). */
+@-ms-viewport { width: device-width; }
+
+html, body {
+  margin: 0; padding: 0; height: 100%; overflow: hidden;
+  background: #0d0f12; color: #e9edf1;
+  font-family: "Segoe WP", "Segoe UI", Arial, sans-serif;
+  -ms-user-select: none; user-select: none;
+  -ms-touch-action: none; touch-action: none;
+}
+#stage { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+
+/* ---------- weather card: 2x2 tiles ---------- */
+.weather { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+.tile {
+  float: left; width: 50%; height: 50%;
+  box-sizing: border-box; -ms-box-sizing: border-box;
+  position: relative; overflow: hidden;
+  background: #15191e;
+  border-right: 1px solid #0d0f12; border-bottom: 1px solid #0d0f12;
+  padding: 2.4vh 3.5vh;
+}
+.top { height: 8vh; line-height: 8vh; white-space: nowrap; }
+.city { font-size: 5.2vh; font-weight: 600; letter-spacing: 0.08em; color: #c3ccd6; }
+.ltime { float: right; font-size: 5.2vh; color: #7f8a96; }
+.mid { height: 21vh; position: relative; }
+.icon { position: absolute; left: 0; top: 0.5vh; width: 20vh; height: 20vh; }
+.temp {
+  position: absolute; left: 22vh; top: 0;
+  font-size: 18vh; line-height: 21vh; font-weight: 300; letter-spacing: -0.02em;
+}
+.cond, .hl {
+  font-size: 4.8vh; line-height: 7vh; color: #aab4bf;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hl { color: #8d98a4; }
+.rain { color: #5aa9ff; }
+.updated {
+  position: absolute; right: 1.5vh; bottom: 0.6vh;
+  font-size: 3.4vh; color: #4d5661;
+}
+.stale .updated { color: #ff7a6b; }
+.msg { padding: 6vh; font-size: 6vh; color: #aab4bf; }
+
+/* ---------- connection dot: shows only when polling fails ---------- */
+.dot {
+  position: absolute; left: 1.2vh; bottom: 1.2vh; width: 2.4vh; height: 2.4vh;
+  border-radius: 50%; background: #ff7a6b; display: none;
+}
+.dot.on { display: block; }
+
+/* ---------- first-tap overlay ---------- */
+#tap {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.01);
+}
+#tap span {
+  /* Sits on the seam between the tile rows, where there is no text. */
+  position: absolute; left: 50%; top: 50%; width: 56vh; margin-left: -28vh; margin-top: -4vh;
+  text-align: center; font-size: 4.2vh; line-height: 5vh; padding: 1.5vh 0;
+  border: 1px solid #4a525c;
+  background: #2a3038; color: #e9edf1; border-radius: 3vh;
+}
+#tap.gone { display: none; }
