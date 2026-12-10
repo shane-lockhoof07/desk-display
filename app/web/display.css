@@ -429,6 +429,12 @@ html:-ms-fullscreen { width: 100%; height: 100%; overflow: hidden; }
 .ac { float: right; color: #8d98a4; }
 .r-down .an { color: #ff8a80; } .r-deg .an { color: #ffd27a; }
 .lab .ticker { height: 6.5rem; line-height: 6.5rem; }
+/* App rows scroll vertically with a finger; sideways swipes change screens.
+   Heights leave a part-row showing so it is clear there is more below. */
+.arows { height: 62rem; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  -ms-overflow-style: -ms-autohiding-scrollbar; -ms-touch-action: pan-y; touch-action: pan-y; }
+.arows::-webkit-scrollbar { width: 0; }
+.has-ticker .arows { height: 57rem; }
 
 /* =====================================================================
    Screen 5: AI jobs (model-hub). Shares the lab board's header and sections.

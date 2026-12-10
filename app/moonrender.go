@@ -230,7 +230,11 @@ func renderLabInfo(d *MBDoc, err error, fetched time.Time, now time.Time) (strin
 		}
 	}
 
-	b.WriteString(`<div class="lab">`)
+	if len(probs) > 0 {
+		b.WriteString(`<div class="lab has-ticker">`)
+	} else {
+		b.WriteString(`<div class="lab">`)
+	}
 	level := strings.ToLower(d.Host.Level)
 	fmt.Fprintf(&b, `<div class="lab-h"><b>HOMELAB</b><span class="lab-host">%s</span><span class="pill p-%s">%s</span>`+
 		`<span class="lab-age">as of <i data-k="l-age"></i></span></div>`, esc(d.Host.Name), level, esc(d.Host.Level))
@@ -292,6 +296,8 @@ func renderLabInfo(d *MBDoc, err error, fetched time.Time, now time.Time) (strin
 	// Right column: apps by namespace.
 	b.WriteString(`<div class="lab-r">`)
 	fmt.Fprintf(&b, `<div class="sec">APPS <span class="sec-n">%d/%d running</span></div>`, running, len(d.Apps))
+	// The app rows scroll (drag up and down) when there are more than fit.
+	b.WriteString(`<div class="arows" data-scroll="lab-apps">`)
 	for _, g := range groups {
 		fmt.Fprintf(&b, `<div class="arow r-%s"><i class="sw" style="background:%s"></i><span class="an">%s</span><span class="dots">`,
 			botClass(g.Worst), g.Color, esc(g.Name))
@@ -301,6 +307,7 @@ func renderLabInfo(d *MBDoc, err error, fetched time.Time, now time.Time) (strin
 		}
 		fmt.Fprintf(&b, `</span><span class="ac">%d/%d</span></div>`, g.Running, len(g.Apps))
 	}
+	b.WriteString(`</div>`)
 	fmt.Fprintf(&b, `<div class="kv vol"><span>Volumes</span><b>%d/%d bound &middot; %.0f Gi</b></div>`, bound, len(d.Volumes), gi)
 	fmt.Fprintf(&ver, "vol:%d/%d:%.0f|", bound, len(d.Volumes), gi)
 	b.WriteString(`</div>`)
