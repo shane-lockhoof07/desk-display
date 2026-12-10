@@ -400,3 +400,61 @@ html:-ms-fullscreen { width: 100%; height: 100%; overflow: hidden; }
 .ac { float: right; color: #8d98a4; }
 .r-down .an { color: #ff8a80; } .r-deg .an { color: #ffd27a; }
 .lab .ticker { height: 6.5rem; line-height: 6.5rem; }
+
+/* =====================================================================
+   Screen 5: AI jobs (model-hub). Shares the lab board's header and sections.
+   Budget (rem): 3.5 pad + 8 header + 23 top row + 6 section + 3 x 11 rows
+   + 5 more + 7 note = 85.5 of 100.
+   ===================================================================== */
+.ai { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #0f1216; padding: 3.5rem 4.5rem;
+  box-sizing: border-box; -ms-box-sizing: border-box; }
+.ai-quiet { font-size: 4rem; color: #6f7a86; }
+.p-sample { background: #2c333d; color: #aab4bf; }
+.ai-eps { float: right; font-size: 3.2rem; color: #8d98a4; }
+.ep { margin-left: 4rem; }
+.ep-n { color: #c3ccd6; }
+.ed { display: inline-block; width: 2rem; height: 2rem; border-radius: 50%; vertical-align: 0; }
+.e-ok { background: #4fb87a; } .e-off { background: #5b6470; } .e-bad { background: #ff5a4f; }
+
+.ai-top { height: 23rem; margin-top: 3rem; }
+.ai-counts { float: left; width: 86rem; }
+.cbox { float: left; width: 26rem; height: 21rem; margin-right: 2rem; text-align: center;
+  box-sizing: border-box; -ms-box-sizing: border-box; background: #161b21; border: 1px solid #232931; border-radius: 2rem; }
+.cn { font-size: 10rem; line-height: 13rem; font-weight: 300; color: #e9edf1; }
+.cl { font-size: 3.4rem; letter-spacing: 0.15em; color: #8d98a4; }
+.c-bad { border-color: #6b1d18; } .c-bad .cn { color: #ff8a80; }
+.c-run { border-color: #5a4313; } .c-run .cn { color: #ffd27a; }
+
+.ai-side { float: right; width: 70rem; height: 21rem; }
+.ai-side .sec { margin-top: 0.4rem; }
+.runl { font-size: 3.5rem; line-height: 5.4rem; color: #e3e8ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.runl span { color: #8d98a4; font-size: 3rem; margin-left: 1rem; }
+.rdot { display: inline-block; width: 2rem; height: 2rem; border-radius: 50%; background: #f2b84b; margin-right: 1.6rem;
+  vertical-align: 0.2rem; animation: aipulse 1.4s ease-in-out infinite; }
+@keyframes aipulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.idle { font-size: 3.5rem; color: #6f7a86; line-height: 6rem; }
+.idle.ok { color: #8fd9a8; }
+
+.backlog { height: 21rem; box-sizing: border-box; -ms-box-sizing: border-box; padding: 2.2rem 3rem;
+  background: #1d1a12; border: 1px solid #5a4313; border-radius: 2rem; }
+.backlog .btn.ab-go { float: right; width: 25rem; margin-top: 3.8rem; }
+.bl-n { font-size: 3.8rem; line-height: 7rem; color: #ffd27a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-n b { font-size: 5.2rem; }
+.bl-s { font-size: 3rem; color: #8d98a4; }
+.backlog .rr-state { float: right; line-height: 15rem; }
+
+.ai-fh { margin-top: 3rem; }
+.frow { height: 11rem; line-height: 11rem; border-bottom: 1px solid #1a1f26; white-space: nowrap; overflow: hidden; }
+.ft { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 3.6rem; color: #e3e8ee; }
+.ft em { font-style: normal; color: #ff8a80; }
+.fa { float: right; margin-left: 2rem; }
+/* Small outlined buttons; .btn gives the "pressed" feedback on tap. */
+.ai .btn.ab { width: 22rem; height: 8.5rem; line-height: 7.9rem; margin: 0 0 0 1.6rem; vertical-align: middle;
+  text-align: center; box-sizing: border-box; -ms-box-sizing: border-box;
+  font-size: 3.2rem; font-weight: 600; letter-spacing: 0.12em; color: #c3ccd6;
+  background: transparent; border: 2px solid #5b6470; border-radius: 1.6rem; }
+.ai .btn.ab-off { color: #3d444e; border-color: #262c34; border-style: dashed; }
+.ai .btn.ab-go { width: 30rem; margin: 0; color: #0d0f12; background: #ffd27a; border-color: #ffd27a; }
+.rr-state { font-size: 3.4rem; color: #ffd27a; }
+.ai .more { font-size: 3.2rem; color: #8d98a4; line-height: 5rem; }
+.t-note { height: 7rem; color: #e9edf1; background: #262c34; }

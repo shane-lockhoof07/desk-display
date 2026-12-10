@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -14,6 +16,7 @@ const (
 	screenFocus   = "focus"
 	screenMoon    = "moon"
 	screenLab     = "lab"
+	screenAI      = "ai"
 )
 
 // Left half of the focus screen.
@@ -27,6 +30,7 @@ const (
 type Display struct {
 	weather *WeatherStore
 	moon    *MoonStore    // nil: no homelab screens
+	hub     *HubStore     // nil: no AI screen
 	period  time.Duration // how long each screen shows before rotating; 0 = never rotate
 
 	mu         sync.Mutex
@@ -51,6 +55,14 @@ func NewDisplay(weather *WeatherStore, moon *MoonStore, period time.Duration, no
 		left:       leftClock,
 		pomo:       NewPomodoro(),
 	}
+}
+
+// AddHub adds the AI jobs screen, read from model-hub.
+func (d *Display) AddHub(h *HubStore) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.hub = h
+	d.screens = append(d.screens, screenAI)
 }
 
 // pinned: a running or paused timer keeps the focus screen up.
@@ -79,6 +91,10 @@ func (d *Display) show(i int, now time.Time) {
 
 // Action applies a tap or swipe from the phone (or later, the control page).
 func (d *Display) Action(action string, now time.Time) error {
+	// AI screen taps call model-hub, so they run outside the display lock.
+	if strings.HasPrefix(action, "ai-") {
+		return d.aiAction(action, now)
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.pomo.Advance(now)
@@ -102,6 +118,25 @@ func (d *Display) Action(action string, now time.Time) error {
 	default:
 		return fmt.Errorf("unknown action %q", action)
 	}
+	return nil
+}
+
+// aiAction: ai-run-now, ai-rerun-local:<id> or ai-rerun-cloud:<id>.
+func (d *Display) aiAction(action string, now time.Time) error {
+	if d.hub == nil {
+		return fmt.Errorf("no AI screen")
+	}
+	if action == "ai-run-now" {
+		d.hub.RunNow(now)
+		return nil
+	}
+	rest, ok := strings.CutPrefix(action, "ai-rerun-")
+	where, idText, ok2 := strings.Cut(rest, ":")
+	id, err := strconv.ParseInt(idText, 10, 64)
+	if !ok || !ok2 || err != nil || id <= 0 || (where != "local" && where != "cloud") {
+		return fmt.Errorf("unknown action %q", action)
+	}
+	d.hub.Rerun(id, where, now)
 	return nil
 }
 
@@ -158,6 +193,10 @@ func (d *Display) card(idx int, now time.Time) Card {
 			c.Version += err.Error()
 		}
 		c.Values, c.Widths = live.Values, live.Widths
+	case screenAI:
+		var live liveValues
+		c.HTML, c.Version, live = renderAI(d.hub.View(now), now)
+		c.Values, c.Widths = live.Values, live.Widths
 	default:
 		snap, ferr := d.weather.Latest()
 		c.HTML = renderWeather(snap, ferr, now)
@@ -174,6 +213,9 @@ func (d *Display) card(idx int, now time.Time) Card {
 	next := maxPoll
 	if d.period > 0 && !d.pinned() {
 		next = min(next, d.period-now.Sub(d.shownSince))
+	}
+	if c.Type == screenAI && d.hub.Active(now) {
+		next = min(next, hubPollActive) // reruns move along quickly
 	}
 	if d.pomo.Running {
 		next = min(next, d.pomo.EndsAt.Sub(now)+300*time.Millisecond)

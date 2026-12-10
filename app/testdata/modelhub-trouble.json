@@ -1,0 +1,31 @@
+{
+  "generated_at": "2026-12-09T07:05:00-07:00",
+  "window_hours": 24,
+  "counts": { "ran": 12, "done": 6, "failed": 6, "running": 0, "queued": 0 },
+  "by_app": [ { "app": "capture", "ran": 9, "failed": 4 }, { "app": "newspaper", "ran": 3, "failed": 2 } ],
+  "running": [],
+  "failed": [
+    { "id": 530, "app": "newspaper", "kind": "summarize", "provider": "ollama", "model": "gemma4:26b",
+      "error": "PC asleep and Wake-on-LAN got no answer after three tries", "failed_at": "2026-12-09T06:40:00-07:00",
+      "rerun": null, "can_rerun": { "local": true, "cloud": false } },
+    { "id": 529, "app": "capture", "kind": "sort", "provider": "ollama", "model": "qwen3.5:4b",
+      "error": "PC asleep", "failed_at": "2026-12-09T03:12:00-07:00",
+      "rerun": { "state": "running", "where": "local", "requested_at": "2026-12-09T07:00:00-07:00" },
+      "can_rerun": { "local": true, "cloud": false } },
+    { "id": 501, "app": "capture", "kind": "sort", "provider": "ollama", "model": "qwen3.5:4b",
+      "error": "model timeout", "failed_at": "2026-12-07T22:10:00-07:00",
+      "rerun": null, "can_rerun": { "local": true, "cloud": false } },
+    { "id": 480, "app": "capture", "kind": "tag", "provider": "ollama", "model": "qwen3.5:4b",
+      "error": "bad JSON from model", "failed_at": "2026-12-06T20:01:00-07:00",
+      "rerun": null, "can_rerun": { "local": true, "cloud": false } }
+  ],
+  "failed_more": 2,
+  "endpoints": [
+    { "id": "pc-ollama", "name": "PC GPU", "provider": "ollama", "state": "asleep",
+      "loaded": [], "checked_at": "2026-12-09T07:05:00-07:00" },
+    { "id": "claude", "name": "Claude", "provider": "claude", "state": "not_configured",
+      "model": "", "checked_at": "2026-12-09T07:05:00-07:00" }
+  ],
+  "waiting": { "captures": 5, "oldest_at": "2026-12-08T23:47:00-07:00" },
+  "some_future_field": { "ignored": true }
+}

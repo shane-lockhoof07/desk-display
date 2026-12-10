@@ -162,6 +162,14 @@ func main() {
 		go moon.Run(ctx)
 	}
 	display := NewDisplay(store, moon, period, time.Now())
+	// The AI jobs screen reads model-hub's summary (its api Service's fixed
+	// ClusterIP). DESK_MODELHUB=off hides it; file:<path> reads a sample.
+	// The token stays on this server and never reaches the phone.
+	if src := envOr("DESK_MODELHUB", "http://10.43.77.79:8080"); src != "off" {
+		hub := NewHubStore(src, os.Getenv("DESK_MODELHUB_TOKEN"))
+		go hub.Run(ctx)
+		display.AddHub(hub)
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {

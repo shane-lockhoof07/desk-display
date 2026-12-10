@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-12-09T21:30:05-07:00",
+  "window_hours": 24,
+  "counts": { "ran": 37, "done": 34, "failed": 2, "running": 1, "queued": 0 },
+  "by_app": [ { "app": "capture", "ran": 37, "failed": 2 } ],
+  "running": [
+    { "id": 415, "app": "capture", "kind": "sort", "provider": "ollama",
+      "model": "qwen3.5:4b", "started_at": "2026-12-09T21:29:58-07:00" }
+  ],
+  "failed": [
+    { "id": 412, "app": "capture", "kind": "sort", "provider": "ollama", "model": "qwen3.5:4b",
+      "error": "model timeout", "failed_at": "2026-12-09T21:14:40-07:00",
+      "rerun": null,
+      "can_rerun": { "local": true, "cloud": true } },
+    { "id": 371, "app": "capture", "kind": "rerun", "provider": "ollama", "model": "gemma4:26b",
+      "error": "PC asleep", "failed_at": "2026-12-09T02:31:10-07:00",
+      "rerun": { "state": "queued", "where": "cloud", "requested_at": "2026-12-09T21:28:00-07:00" },
+      "can_rerun": { "local": true, "cloud": true } }
+  ],
+  "failed_more": 0,
+  "endpoints": [
+    { "id": "pc-ollama", "name": "PC GPU", "provider": "ollama", "state": "up",
+      "loaded": [ { "model": "qwen3.5:4b", "vram_gb": 3.9 } ],
+      "checked_at": "2026-12-09T21:30:00-07:00" },
+    { "id": "claude", "name": "Claude", "provider": "claude", "state": "ready",
+      "model": "claude-opus-5-5", "checked_at": "2026-12-09T21:30:00-07:00" }
+  ],
+  "waiting": { "captures": 0, "oldest_at": null }
+}
