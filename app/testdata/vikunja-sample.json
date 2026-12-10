@@ -1,0 +1,26 @@
+{
+  "projects": [
+    { "id": -1, "title": "Favorites", "is_favorite": false },
+    { "id": 1, "title": "Inbox", "hex_color": "", "is_favorite": false, "position": 1 },
+    { "id": 2, "title": "Homelab", "hex_color": "4fb87a", "is_favorite": true, "position": 2 },
+    { "id": 3, "title": "House", "hex_color": "5aa9ff", "is_favorite": true, "position": 3 },
+    { "id": 4, "title": "Desk display", "hex_color": "ff8a65", "is_favorite": true, "position": 4 },
+    { "id": 5, "title": "Old ideas", "is_favorite": true, "is_archived": true, "position": 5 }
+  ],
+  "tasks": [
+    { "id": 101, "title": "Renew domain", "project_id": 2, "due_date": "2026-12-07T12:00:00-07:00" },
+    { "id": 102, "title": "Water the plants", "project_id": 3, "due_date": "2026-12-09T18:00:00-07:00", "repeat_after": 259200 },
+    { "id": 103, "title": "Check backup job output", "project_id": 2, "due_date": "2026-12-09T23:00:00-07:00" },
+    { "id": 104, "title": "Order furnace filter", "project_id": 3, "due_date": "2026-12-10T00:00:00-07:00" },
+    { "id": 105, "title": "Swap the to-do placeholder for Vikunja", "project_id": 4, "due_date": "2026-12-10T17:00:00-07:00" },
+    { "id": 106, "title": "Call about the car registration", "project_id": 1, "due_date": "2026-12-11T09:30:00-07:00" },
+    { "id": 107, "title": "Update k3s", "project_id": 2, "due_date": "2026-12-12T00:00:00-07:00", "priority": 3 },
+    { "id": 108, "title": "Build the control page", "project_id": 4, "due_date": "2026-12-14T00:00:00-07:00" },
+    { "id": 109, "title": "Clean the gutters before the next storm comes through", "project_id": 3, "due_date": "2026-12-19T00:00:00-07:00" },
+    { "id": 110, "title": "Plan the Pi 4B demo site", "project_id": 2, "due_date": "2027-01-15T00:00:00-07:00" },
+    { "id": 111, "title": "Try a 12-hour clock option", "project_id": 4, "due_date": "0001-01-01T00:00:00Z" },
+    { "id": 112, "title": "Label the drive bays", "project_id": 2, "due_date": "0001-01-01T00:00:00Z", "priority": 2 },
+    { "id": 113, "title": "Archived project task", "project_id": 5, "due_date": "2026-12-08T00:00:00-07:00" },
+    { "id": 114, "title": "Already done", "project_id": 1, "done": true, "due_date": "2026-12-08T00:00:00-07:00" }
+  ]
+}

@@ -157,7 +157,7 @@ func TestToggleLeftAndVersions(t *testing.T) {
 	d := newTestDisplay()
 	d.Action("next", t0)
 	a := d.Card(t0)
-	if !strings.Contains(a.HTML, `data-flipclock="1"`) || !strings.Contains(a.HTML, ">POMODORO<") || !strings.Contains(a.HTML, "Sample:") {
+	if !strings.Contains(a.HTML, `data-flipclock="1"`) || !strings.Contains(a.HTML, ">POMODORO<") || !strings.Contains(a.HTML, "Vikunja isn") {
 		t.Fatalf("clock view: %s", a.HTML)
 	}
 	d.Action("toggle-left", t0)

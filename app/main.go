@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -162,6 +163,17 @@ func main() {
 		go moon.Run(ctx)
 	}
 	display := NewDisplay(store, moon, period, time.Now())
+	// The to-do pane reads Vikunja (its NodePort on this host). It needs an API
+	// token (DESK_VIKUNJA_TOKEN), which stays on this server; without one the
+	// pane says Vikunja isn't connected. file:<path> reads a sample instead.
+	if src := envOr("DESK_VIKUNJA", "http://127.0.0.1:30456"); src != "off" {
+		token := os.Getenv("DESK_VIKUNJA_TOKEN")
+		if strings.HasPrefix(src, "file:") || token != "" {
+			todo := NewTodoStore(src, token)
+			go todo.Run(ctx)
+			display.AddTodo(todo)
+		}
+	}
 	// The AI jobs screen reads model-hub's summary (its api Service's fixed
 	// ClusterIP). DESK_MODELHUB=off hides it; file:<path> reads a sample.
 	// The token stays on this server and never reaches the phone.

@@ -190,23 +190,52 @@ html:-ms-fullscreen { width: 100%; height: 100%; overflow: hidden; }
 .btn.primary { width: 30rem; color: #0d0f12; background: #ff8a65; font-weight: 600; }
 .btn.pressed { opacity: 0.5; }
 
-/* to-do placeholder */
-.todo-h { font-size: 5rem; line-height: 8rem; font-weight: 600; letter-spacing: 0.1em; color: #c3ccd6; margin-bottom: 3rem; }
-.soon {
-  font-size: 3.4rem; font-weight: 400; letter-spacing: 0.02em; color: #8d98a4;
-  border: 1px solid #3a414a; border-radius: 2rem; padding: 0.4rem 2rem; margin-left: 2rem; vertical-align: middle;
+/* to-do pane: Vikunja. Tabs on top, a list that scrolls vertically with a
+   finger (pan-y); sideways swipes still change screens. */
+.pane.right.todo { padding: 0; }
+/* Tabs share the row: long project names shrink with "…", counts stay. */
+.tabs { position: absolute; top: 3rem; left: 4rem; right: 4rem; height: 8rem;
+  display: -ms-flexbox; display: flex; white-space: nowrap; overflow: hidden; }
+.tab {
+  display: -ms-flexbox; display: flex; -ms-flex: 0 1 auto; flex: 0 1 auto; min-width: 15rem;
+  height: 7.6rem; line-height: 7rem; padding: 0 2.2rem; margin-right: 1.2rem;
+  box-sizing: border-box; -ms-box-sizing: border-box;
+  border: 2px solid #3a414a; border-radius: 4rem; font-size: 3.3rem; color: #aab4bf;
 }
-.todo-i {
-  font-size: 5.2rem; line-height: 12rem; color: #e9edf1; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; border-bottom: 1px solid #1f242b;
+.tab .tl { -ms-flex: 0 1 auto; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tab i { -ms-flex: 0 0 auto; flex: 0 0 auto; font-style: normal; color: #6f7a86; margin-left: 1rem; }
+.tab.all { min-width: 0; -ms-flex-negative: 0; flex-shrink: 0; }
+.tab.on { background: #ff8a65; border-color: #ff8a65; color: #0d0f12; font-weight: 600; -ms-flex-negative: 0; flex-shrink: 0; }
+.tab.on i { color: #5a2d1e; }
+.tlist {
+  position: absolute; top: 13rem; bottom: 0; left: 0; right: 0; padding: 0 4rem 7rem;
+  overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  -ms-overflow-style: -ms-autohiding-scrollbar; -ms-touch-action: pan-y; touch-action: pan-y;
 }
-.todo-i .box {
-  display: inline-block; width: 4.4rem; height: 4.4rem; margin-right: 3rem; vertical-align: -0.6rem;
-  border: 2px solid #5b6470; border-radius: 1rem;
+.tlist::-webkit-scrollbar { width: 0; } /* desktop previews; the phone's bar hides itself */
+.ti { position: relative; padding: 1.7rem 0 1.7rem 10rem; border-bottom: 1px solid #1f242b; }
+.tick { position: absolute; left: -4rem; top: 0; bottom: 0; width: 14rem; } /* the tap target */
+.tick .box {
+  position: absolute; left: 4.4rem; top: 50%; margin-top: -2.5rem; width: 5rem; height: 5rem;
+  box-sizing: border-box; -ms-box-sizing: border-box; border: 2px solid #5b6470; border-radius: 1rem;
 }
-.todo-i.done { color: #5b6470; text-decoration: line-through; }
-.todo-i.done .box { background: #5b6470; }
-.todo-note { position: absolute; left: 5rem; right: 5rem; bottom: 5rem; font-size: 3.6rem; color: #4d5661; }
+.tt { font-size: 4.3rem; line-height: 5.6rem; color: #e9edf1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td { font-size: 3rem; line-height: 4.2rem; color: #8d98a4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td .due { font-weight: 600; color: #aab4bf; }
+.td .due.over { color: #ff8a80; } .td .due.soon { color: #ffd27a; }
+.pc { display: inline-block; width: 1.8rem; height: 1.8rem; border-radius: 50%; margin-right: 1.2rem; vertical-align: 0; }
+.rep { color: #6f7a86; }
+.struck .tt { color: #5b6470; text-decoration: line-through; }
+.struck .td { color: #4d5661; }
+.struck .tick .box { background: #4fb87a; border-color: #4fb87a; }
+.struck .tick .box:after { content: ""; position: absolute; left: 1.4rem; top: 0.3rem; width: 1.3rem; height: 2.6rem;
+  border-right: 0.7rem solid #0d0f12; border-bottom: 0.7rem solid #0d0f12; transform: rotate(45deg); }
+.todo-empty { font-size: 3.6rem; color: #6f7a86; padding-top: 8rem; text-align: center; }
+.todo-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 6rem; line-height: 6rem; text-align: center;
+  font-size: 2.8rem; letter-spacing: 0.1em; color: #6f7a86; background: #111418; border-top: 1px solid #1f242b; }
+.todo-foot.bad { color: #ffb3ab; }
+.todo-msg { padding: 32rem 6rem 0; text-align: center; font-size: 3.6rem; color: #6f7a86; }
+.todo-msg b { display: block; font-size: 5rem; letter-spacing: 0.2em; color: #c3ccd6; margin-bottom: 2rem; }
 
 /* ---------- screen indicator ---------- */
 #dots { position: absolute; left: 0; right: 0; bottom: 1.4rem; text-align: center; pointer-events: none; }

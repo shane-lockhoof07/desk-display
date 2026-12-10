@@ -31,6 +31,7 @@ type Display struct {
 	weather *WeatherStore
 	moon    *MoonStore    // nil: no homelab screens
 	hub     *HubStore     // nil: no AI screen
+	todo    *TodoStore    // nil: Vikunja not connected
 	period  time.Duration // how long each screen shows before rotating; 0 = never rotate
 
 	mu         sync.Mutex
@@ -39,6 +40,7 @@ type Display struct {
 	shownSince time.Time
 	left       string
 	pomo       *Pomodoro
+	todoTab    int64 // Vikunja project shown in the to-do pane; 0 = All
 }
 
 func NewDisplay(weather *WeatherStore, moon *MoonStore, period time.Duration, now time.Time) *Display {
@@ -63,6 +65,13 @@ func (d *Display) AddHub(h *HubStore) {
 	defer d.mu.Unlock()
 	d.hub = h
 	d.screens = append(d.screens, screenAI)
+}
+
+// AddTodo puts the Vikunja to-do list in the focus screen's right half.
+func (d *Display) AddTodo(t *TodoStore) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.todo = t
 }
 
 // pinned: a running or paused timer keeps the focus screen up.
@@ -94,6 +103,9 @@ func (d *Display) Action(action string, now time.Time) error {
 	// AI screen taps call model-hub, so they run outside the display lock.
 	if strings.HasPrefix(action, "ai-") {
 		return d.aiAction(action, now)
+	}
+	if strings.HasPrefix(action, "todo-") {
+		return d.todoAction(action, now)
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -140,6 +152,29 @@ func (d *Display) aiAction(action string, now time.Time) error {
 	return nil
 }
 
+// todoAction: todo-tab:<project id> (0 = All), todo-done:<task id> or
+// todo-undo:<task id>. Ticks call Vikunja, so they run outside the lock.
+func (d *Display) todoAction(action string, now time.Time) error {
+	kind, idText, _ := strings.Cut(strings.TrimPrefix(action, "todo-"), ":")
+	id, err := strconv.ParseInt(idText, 10, 64)
+	if err != nil || id < 0 || d.todo == nil {
+		return fmt.Errorf("unknown action %q", action)
+	}
+	switch {
+	case kind == "tab":
+		d.mu.Lock()
+		d.todoTab = id
+		d.mu.Unlock()
+	case kind == "done" && id > 0:
+		d.todo.SetDone(id, true, now)
+	case kind == "undo" && id > 0:
+		d.todo.SetDone(id, false, now)
+	default:
+		return fmt.Errorf("unknown action %q", action)
+	}
+	return nil
+}
+
 // Card is one screen's worth of HTML for the phone.
 type Card struct {
 	Type        string `json:"type"`
@@ -179,8 +214,14 @@ func (d *Display) card(idx int, now time.Time) Card {
 	c := Card{Type: d.screens[idx], ScreenIndex: idx, ScreenCount: len(d.screens)}
 	switch c.Type {
 	case screenFocus:
-		c.HTML = renderFocus(d.left, d.pomo, now)
-		c.Version = "focus|" + d.left + "|" + d.pomo.Version()
+		todoView := TodoView{}
+		if d.todo != nil {
+			todoView = d.todo.View(now)
+		}
+		todoHTML, todoVer, tab := renderTodo(todoView, d.todoTab, now)
+		d.todoTab = tab
+		c.HTML = renderFocus(d.left, d.pomo, todoHTML, now)
+		c.Version = "focus|" + d.left + "|" + d.pomo.Version() + "|" + todoVer
 	case screenMoon, screenLab:
 		doc, fetched, err := d.moon.Latest()
 		var live liveValues
@@ -217,6 +258,11 @@ func (d *Display) card(idx int, now time.Time) Card {
 	if c.Type == screenAI && d.hub.Active(now) {
 		next = min(next, hubPollActive) // reruns move along quickly
 	}
+	if c.Type == screenFocus && d.todo != nil {
+		if left, ok := d.todo.NextChange(now); ok {
+			next = min(next, left+300*time.Millisecond) // a struck task drops off
+		}
+	}
 	if d.pomo.Running {
 		next = min(next, d.pomo.EndsAt.Sub(now)+300*time.Millisecond)
 	}
@@ -232,11 +278,12 @@ type focusView struct {
 	PhaseKey  string // focus, short or long (CSS class)
 	Running   bool
 	Idle      bool
-	EndsAtMs  int64  // when running
-	TotalMs   int64  // length of the phase, for the progress bar
-	LeftText  string // mm:ss, server's view (paused or idle)
-	ProgressP int    // percent done, server's view
-	Mini      string // one-line timer status shown under the clock
+	EndsAtMs  int64         // when running
+	TotalMs   int64         // length of the phase, for the progress bar
+	LeftText  string        // mm:ss, server's view (paused or idle)
+	ProgressP int           // percent done, server's view
+	Mini      string        // one-line timer status shown under the clock
+	Todo      template.HTML // the to-do pane, rendered by renderTodo
 	FocusMin  int
 	BreakMin  int
 }
@@ -246,10 +293,11 @@ func mmss(d time.Duration) string {
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
 }
 
-func renderFocus(left string, p *Pomodoro, now time.Time) string {
+func renderFocus(left string, p *Pomodoro, todoHTML string, now time.Time) string {
 	total := p.dur(p.Phase)
 	remaining := p.TimeLeft(now)
 	v := focusView{
+		Todo:     template.HTML(todoHTML),
 		Left:     left,
 		Running:  p.Running,
 		Idle:     p.Idle(),
@@ -325,11 +373,5 @@ var focusTmpl = template.Must(template.New("focus").Funcs(template.FuncMap{
   </div>
 {{- end}}
 </div>
-<div class="pane right">
-  <div class="todo-h">TO-DO <span class="soon">coming soon</span></div>
-  <div class="todo-i"><span class="box"></span>Sample: water the plants</div>
-  <div class="todo-i"><span class="box"></span>Sample: review homelab backups</div>
-  <div class="todo-i done"><span class="box"></span>Sample: set up desk display</div>
-  <div class="todo-note">Your list will be managed from the control page.</div>
-</div>
+{{.Todo}}
 </div>`))

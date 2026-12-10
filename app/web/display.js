@@ -85,12 +85,27 @@
     var c = j.card;
     if (c && c.version !== cardVersion) {
       cardVersion = c.version;
+      var scrolled = saveScroll();
       $("stage").innerHTML = c.html;
+      restoreScroll(scrolled);
       renderDots(c.screenIndex, c.screenCount);
     }
     if (c) { patchLive(c.values, c.widths); }
     updateTime();
     schedulePoll(Math.min(Math.max(c && c.nextPollMs ? c.nextPollMs : MAX_POLL_MS, 1000), MAX_POLL_MS));
+  }
+
+  /* Scrolling lists ([data-scroll]) keep their place when the card redraws. */
+  function saveScroll() {
+    var out = {};
+    each("[data-scroll]", function (el) { out[el.getAttribute("data-scroll")] = el.scrollTop; });
+    return out;
+  }
+  function restoreScroll(saved) {
+    each("[data-scroll]", function (el) {
+      var top = saved[el.getAttribute("data-scroll")];
+      if (top) { el.scrollTop = top; }
+    });
   }
 
   /* Numbers that change often (temperatures, usage) update in place, so the
@@ -273,12 +288,16 @@
       }
     }
   }
+  /* The browser took the gesture over (a list scrolling): not a tap or swipe. */
+  function onCancel() { downX = null; }
   if (window.PointerEvent) {
     document.addEventListener("pointerdown", onDown, false);
     document.addEventListener("pointerup", onUp, false);
+    document.addEventListener("pointercancel", onCancel, false);
   } else if (window.MSPointerEvent) {
     document.addEventListener("MSPointerDown", onDown, false);
     document.addEventListener("MSPointerUp", onUp, false);
+    document.addEventListener("MSPointerCancel", onCancel, false);
   } else {
     document.addEventListener("mousedown", onDown, false);
     document.addEventListener("mouseup", onUp, false);
