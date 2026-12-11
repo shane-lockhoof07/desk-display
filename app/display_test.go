@@ -262,3 +262,31 @@ func TestNoRotationByDefault(t *testing.T) {
 		t.Fatalf("next poll %d", c.NextPollMs)
 	}
 }
+
+func TestWeatherCityOpenClose(t *testing.T) {
+	d := NewDisplay(NewWeatherStore(defaultConfig.Cities, "fahrenheit"), nil, 0, t0)
+	for _, bad := range []string{"weather-open:4", "weather-open:-1", "weather-open:x"} {
+		if err := d.Action(bad, t0); err == nil {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+	grid := d.Card(t0).Version
+	if err := d.Action("weather-open:2", t0); err != nil || d.city != 2 {
+		t.Fatalf("open: %v, city %d", err, d.city)
+	}
+	if d.Card(t0).Version != grid {
+		// No snapshot yet: both views say "waiting", so nothing to redraw.
+		t.Error("version changed without weather data")
+	}
+	d.Action("weather-close", t0)
+	if d.city != -1 {
+		t.Fatalf("close left city %d", d.city)
+	}
+	// Swiping away folds an open city back into the grid.
+	d.Action("weather-open:1", t0)
+	d.Action("next", t0)
+	d.Action("prev", t0)
+	if d.city != -1 {
+		t.Fatalf("swipe left city %d open", d.city)
+	}
+}

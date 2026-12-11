@@ -31,7 +31,17 @@ type CityWeather struct {
 	High, Low     float64
 	RainChance    int
 	UTCOffsetSecs int
-	Days          []DayForecast // the days after today, up to forecastDays
+	Days          []DayForecast  // the days after today, up to forecastDays
+	Hours         []HourForecast // hour by hour from midnight today, in local time
+}
+
+// HourForecast is one hour in the expanded city view.
+type HourForecast struct {
+	Time       string // YYYY-MM-DDTHH:MM in the city's own time zone
+	Temp       float64
+	RainChance int // -1 when unknown
+	Code       int // -1 when unknown
+	IsDay      bool
 }
 
 // DayForecast is one day in the 7-day strip.
@@ -69,6 +79,13 @@ type openMeteoLocation struct {
 		Min        []float64 `json:"temperature_2m_min"`
 		RainChance []*int    `json:"precipitation_probability_max"`
 	} `json:"daily"`
+	Hourly struct {
+		Time       []string   `json:"time"`
+		Temp       []*float64 `json:"temperature_2m"`
+		RainChance []*int     `json:"precipitation_probability"`
+		Code       []*int     `json:"weather_code"`
+		IsDay      []*int     `json:"is_day"`
+	} `json:"hourly"`
 }
 
 const openMeteoBase = "https://api.open-meteo.com/v1/forecast"
@@ -84,6 +101,7 @@ func buildForecastURL(base string, cities []City, units string) string {
 	q.Set("latitude", strings.Join(lats, ","))
 	q.Set("longitude", strings.Join(lons, ","))
 	q.Set("current", "temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m")
+	q.Set("hourly", "temperature_2m,precipitation_probability,weather_code,is_day")
 	q.Set("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max")
 	q.Set("temperature_unit", units)
 	q.Set("wind_speed_unit", "mph")
@@ -121,6 +139,7 @@ func parseForecast(body []byte, cities []City) ([]CityWeather, error) {
 			UTCOffsetSecs: l.UTCOffsetSeconds,
 			RainChance:    -1,
 		}
+		w.Hours = hourlyForecasts(l)
 		days := dailyForecasts(l)
 		if len(days) > 0 {
 			w.High, w.Low, w.RainChance = days[0].High, days[0].Low, days[0].RainChance
@@ -149,6 +168,31 @@ func dailyForecasts(l openMeteoLocation) []DayForecast {
 			day.RainChance = *d.RainChance[i]
 		}
 		out = append(out, day)
+	}
+	return out
+}
+
+// hourlyForecasts zips the hourly arrays the same way. Hours without a
+// temperature are dropped.
+func hourlyForecasts(l openMeteoLocation) []HourForecast {
+	h := l.Hourly
+	n := min(len(h.Time), len(h.Temp))
+	out := make([]HourForecast, 0, n)
+	for i := 0; i < n; i++ {
+		if h.Temp[i] == nil {
+			continue
+		}
+		hr := HourForecast{Time: h.Time[i], Temp: *h.Temp[i], RainChance: -1, Code: -1, IsDay: true}
+		if i < len(h.RainChance) && h.RainChance[i] != nil {
+			hr.RainChance = *h.RainChance[i]
+		}
+		if i < len(h.Code) && h.Code[i] != nil {
+			hr.Code = *h.Code[i]
+		}
+		if i < len(h.IsDay) && h.IsDay[i] != nil {
+			hr.IsDay = *h.IsDay[i] == 1
+		}
+		out = append(out, hr)
 	}
 	return out
 }

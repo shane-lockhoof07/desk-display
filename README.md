@@ -11,7 +11,7 @@ choose; rotation is off unless `DESK_ROTATE_SECONDS` is set.
 
 | # | Screen | Shows | Data from |
 |---|---|---|---|
-| 1 | Weather | Four cities: local time, current conditions, 7-day highs and lows | Open-Meteo |
+| 1 | Weather | Four cities: local time, current conditions, 7-day highs and lows. Tap a city for the next 24 hours, hour by hour (temperature and rain chance); tap again to go back | Open-Meteo |
 | 2 | Focus | Left: flip clock, or a pomodoro timer (tap CLOCK / POMODORO). Right: to-do list | Vikunja |
 | 3 | Moon base | The homelab as a little moon base | moon-base |
 | 4 | Homelab | Host, drives, apps and volumes | moon-base |
@@ -136,7 +136,7 @@ screen, so tap again.
 |---|---|
 | `GET /display` | The page the phone opens |
 | `GET /api/display` | Current screen (polled by the phone) |
-| `POST /api/action` | Taps and swipes, e.g. `{"action": "next"}`, `todo-done:<id>`, `ai-rerun-local:<id>` |
+| `POST /api/action` | Taps and swipes, e.g. `{"action": "next"}`, `weather-open:<n>`, `todo-done:<id>`, `ai-rerun-local:<id>` |
 | `GET /api/preview?screen=weather\|focus\|moon\|lab\|ai` | Render a screen without changing what the phone shows |
 | `GET /api/status` | Poll history and the sizes the phone reports, for debugging |
 | `GET /healthz` | Liveness |

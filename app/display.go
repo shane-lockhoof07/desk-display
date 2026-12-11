@@ -41,6 +41,7 @@ type Display struct {
 	left       string
 	pomo       *Pomodoro
 	todoTab    int64 // Vikunja project shown in the to-do pane; 0 = All
+	city       int   // weather city shown hour by hour; -1 = the 2x2 grid
 }
 
 func NewDisplay(weather *WeatherStore, moon *MoonStore, period time.Duration, now time.Time) *Display {
@@ -56,6 +57,7 @@ func NewDisplay(weather *WeatherStore, moon *MoonStore, period time.Duration, no
 		shownSince: now,
 		left:       leftClock,
 		pomo:       NewPomodoro(),
+		city:       -1,
 	}
 }
 
@@ -89,6 +91,7 @@ func (d *Display) rotate(now time.Time) {
 	if d.period > 0 && now.Sub(d.shownSince) >= d.period {
 		d.idx = (d.idx + 1) % len(d.screens)
 		d.shownSince = now
+		d.city = -1
 	}
 }
 
@@ -96,6 +99,7 @@ func (d *Display) show(i int, now time.Time) {
 	n := len(d.screens)
 	d.idx = ((i % n) + n) % n
 	d.shownSince = now
+	d.city = -1 // leaving the weather screen folds an open city back into the grid
 }
 
 // Action applies a tap or swipe from the phone (or later, the control page).
@@ -127,7 +131,19 @@ func (d *Display) Action(action string, now time.Time) error {
 		d.left = leftTimer
 		d.shownSince = now
 		return d.pomo.Do(action[len("pomo-"):], now)
+	case "weather-close":
+		d.city = -1
+		d.shownSince = now
 	default:
+		if idText, ok := strings.CutPrefix(action, "weather-open:"); ok {
+			i, err := strconv.Atoi(idText)
+			if err != nil || i < 0 || i >= len(d.weather.cities) {
+				return fmt.Errorf("unknown action %q", action)
+			}
+			d.city = i
+			d.shownSince = now
+			return nil
+		}
 		return fmt.Errorf("unknown action %q", action)
 	}
 	return nil
@@ -240,10 +256,15 @@ func (d *Display) card(idx int, now time.Time) Card {
 		c.Values, c.Widths = live.Values, live.Widths
 	default:
 		snap, ferr := d.weather.Latest()
-		c.HTML = renderWeather(snap, ferr, now)
+		c.HTML = renderWeather(snap, ferr, d.city, now)
 		c.Version = "weather|none"
 		if snap != nil {
 			c.Version = "weather|" + snap.FetchedAt.String() + fmt.Sprint(now.Sub(snap.FetchedAt) > 30*time.Minute)
+			if d.city >= 0 {
+				// The hourly view starts at the current hour; half-hour steps cover
+				// cities with a :30 offset.
+				c.Version += fmt.Sprintf("|city%d|%d", d.city, now.Unix()/1800)
+			}
 		} else if ferr != nil {
 			c.Version = "weather|" + ferr.Error()
 		}

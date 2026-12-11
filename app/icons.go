@@ -40,6 +40,11 @@ func cloudShape(dx, dy int, fill string) string {
 }
 
 func iconSVG(kind string, isDay bool) template.HTML {
+	return template.HTML(`<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">` + iconBody(kind, isDay) + `</svg>`)
+}
+
+// iconBody is the icon's shapes on a 64x64 grid, for placing inside another SVG.
+func iconBody(kind string, isDay bool) string {
 	body := ""
 	celestial := func(cx, cy, r int) string {
 		if isDay {
@@ -80,5 +85,5 @@ func iconSVG(kind string, isDay bool) template.HTML {
 	default:
 		body = cloudShape(0, 0, colCloud)
 	}
-	return template.HTML(`<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">` + body + `</svg>`)
+	return body
 }

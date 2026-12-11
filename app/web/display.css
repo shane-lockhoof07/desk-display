@@ -65,6 +65,26 @@ html:-ms-fullscreen { width: 100%; height: 100%; overflow: hidden; }
   font-size: 3.4rem; padding: 0 1rem; background: #0d0f12; color: #ff7a6b;
 }
 .stale .updated { display: block; }
+
+/* One city, hour by hour: tap a tile to open, tap anywhere to close.
+   Budget (rem): 3 pad + 17 header + 74 chart = 94; the dots sit below. */
+.hourly { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #15191e; }
+.hh { position: absolute; top: 3rem; left: 4rem; right: 4rem; height: 17rem; }
+.hh-icon { position: absolute; left: 0; top: 0.5rem; width: 15rem; height: 15rem; }
+.hh-temp { position: absolute; left: 16rem; top: 0; font-size: 14.5rem; line-height: 16rem; font-weight: 300; letter-spacing: -0.02em; }
+.hh-sum { position: absolute; left: 46rem; top: 2.4rem; font-size: 3.7rem; line-height: 5.4rem; color: #8d98a4; white-space: nowrap; }
+.hh-sum .cond { color: #c3ccd6; font-size: 4.4rem; }
+.hh-right { position: absolute; right: 0; top: 1rem; text-align: right; white-space: nowrap; }
+.hh-right .ltime { float: none; margin-left: 2rem; }
+.hh-close {
+  display: inline-block; margin-top: 2rem; height: 7.4rem; line-height: 6.8rem; padding: 0 3rem;
+  box-sizing: border-box; -ms-box-sizing: border-box;
+  border: 2px solid #5b6470; border-radius: 2rem;
+  font-size: 3.2rem; font-weight: 600; letter-spacing: 0.15em; color: #c3ccd6;
+}
+/* The SVG's viewBox is 10x these sizes, so its units are 0.1rem. */
+.hchart { position: absolute; left: 4rem; top: 21rem; width: 159rem; height: 74rem; }
+.hchart text { font-family: "Segoe WP", "Segoe UI", Arial, sans-serif; }
 .msg { padding: 6rem; font-size: 6rem; color: #aab4bf; }
 
 /* ---------- focus screen: clock or pomodoro | to-do ---------- */

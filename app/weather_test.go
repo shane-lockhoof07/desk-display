@@ -8,7 +8,10 @@ import (
 
 const fixtureTwo = `[
  {"utc_offset_seconds":3600,"current":{"temperature_2m":39.9,"apparent_temperature":35.7,"weather_code":2,"is_day":0,"wind_speed_10m":2.0},
-  "daily":{"time":["2026-12-08","2026-12-09","2026-12-10"],"weather_code":[45,61,null],"temperature_2m_max":[51.6,48.2,50.0],"temperature_2m_min":[30.4,35.1,33.0],"precipitation_probability_max":[0,80,10]}},
+  "daily":{"time":["2026-12-08","2026-12-09","2026-12-10"],"weather_code":[45,61,null],"temperature_2m_max":[51.6,48.2,50.0],"temperature_2m_min":[30.4,35.1,33.0],"precipitation_probability_max":[0,80,10]},
+  "hourly":{"time":["2026-12-08T18:00","2026-12-08T19:00","2026-12-08T20:00","2026-12-08T21:00","2026-12-08T22:00","2026-12-08T23:00","2026-12-09T00:00","2026-12-09T01:00"],
+   "temperature_2m":[41.2,40.1,39.0,37.6,null,36.4,35.9,35.0],"precipitation_probability":[0,5,null,20,30,45,70,90],
+   "weather_code":[2,2,3,61,61,63,null,63],"is_day":[0,0,0,0,0,0,0,0]}},
  {"utc_offset_seconds":-25200,"current":{"temperature_2m":28.2,"apparent_temperature":20.1,"weather_code":73,"is_day":1,"wind_speed_10m":9.5},
   "daily":{"time":["2026-12-08"],"weather_code":[73],"temperature_2m_max":[33.0],"temperature_2m_min":[21.4],"precipitation_probability_max":[null]}}
 ]`
@@ -62,7 +65,7 @@ func TestRenderWeather(t *testing.T) {
 	cw, _ := parseForecast([]byte(fixtureTwo), twoCities)
 	now := time.Date(2026, 12, 8, 19, 0, 0, 0, time.UTC)
 	snap := &Snapshot{Cities: cw, FetchedAt: now.Add(-5 * time.Minute), Units: "fahrenheit"}
-	html := renderWeather(snap, nil, now)
+	html := renderWeather(snap, nil, -1, now)
 	for _, want := range []string{"ROME", "SALT LAKE CITY", "20:00", "12:00", "40&deg;", "Partly cloudy", "Snow", "<svg", "Wed", "Thu", "48&deg;", "35&deg;", "title=\"Light rain\""} {
 		if !strings.Contains(html, want) {
 			t.Errorf("render missing %q", want)
@@ -75,13 +78,52 @@ func TestRenderWeather(t *testing.T) {
 	if strings.Contains(html, "-1%") {
 		t.Error("unknown rain chance rendered")
 	}
-	if !strings.Contains(renderWeather(snap, nil, now.Add(time.Hour)), "STALE") {
+	if !strings.Contains(renderWeather(snap, nil, -1, now.Add(time.Hour)), "STALE") {
 		t.Error("old data not marked stale")
 	}
 }
 
+func TestParseHourly(t *testing.T) {
+	got, _ := parseForecast([]byte(fixtureTwo), twoCities)
+	h := got[0].Hours
+	// The hour with no temperature (22:00) is dropped.
+	if len(h) != 7 || h[0].Time != "2026-12-08T18:00" || h[0].Temp != 41.2 || h[2].RainChance != -1 || h[4].Time != "2026-12-08T23:00" || h[5].Code != -1 || h[0].IsDay {
+		t.Errorf("hours parsed wrong: %+v", h)
+	}
+	if len(got[1].Hours) != 0 {
+		t.Errorf("slc has no hourly block: %+v", got[1].Hours)
+	}
+}
+
+func TestRenderHourly(t *testing.T) {
+	cw, _ := parseForecast([]byte(fixtureTwo), twoCities)
+	now := time.Date(2026, 12, 8, 18, 30, 0, 0, time.UTC) // 19:30 in Rome (UTC+1)
+	snap := &Snapshot{Cities: cw, FetchedAt: now.Add(-5 * time.Minute)}
+	html := renderWeather(snap, nil, 0, now)
+	for _, want := range []string{`class="hourly"`, `data-action="weather-close"`, "ROME", "19:30", "<polyline", "NOW", "WED", "90%", "40&#176;"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("hourly render missing %q", want)
+		}
+	}
+	// It starts at the current hour, so 18:00's 41 degrees is gone.
+	if strings.Contains(html, "41&#176;") {
+		t.Error("past hour shown")
+	}
+	if strings.Contains(html, "SALT LAKE") || strings.Contains(html, `class="tile"`) {
+		t.Error("hourly view should show one city only")
+	}
+	// An out-of-range city falls back to the grid; tiles carry their tap action.
+	grid := renderWeather(snap, nil, 7, now)
+	if !strings.Contains(grid, `data-action="weather-open:1"`) {
+		t.Error("grid tiles missing weather-open action")
+	}
+	if !strings.Contains(renderWeather(snap, nil, 1, now), "No hourly forecast") {
+		t.Error("city without hours should say so")
+	}
+}
+
 func TestRenderWeatherNoData(t *testing.T) {
-	if !strings.Contains(renderWeather(nil, nil, time.Now()), "Waiting") {
+	if !strings.Contains(renderWeather(nil, nil, -1, time.Now()), "Waiting") {
 		t.Error("expected waiting message")
 	}
 }

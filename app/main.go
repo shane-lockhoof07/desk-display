@@ -139,7 +139,7 @@ func main() {
 	displayJS, _ := fs.ReadFile(web, "display.js")
 	displayCSS, _ := fs.ReadFile(web, "display.css")
 	// When the page assets or the card markup change, open displays reload themselves.
-	appVersion := shortHash(displayHTML, displayJS, displayCSS, []byte(focusTmpl.Tree.Root.String()), []byte(weatherTmpl.Tree.Root.String()), []byte(robotSVG))
+	appVersion := shortHash(displayHTML, displayJS, displayCSS, []byte(focusTmpl.Tree.Root.String()), []byte(weatherTmpl.Tree.Root.String()), []byte(hourlyTmpl.Tree.Root.String()), []byte(robotSVG))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
