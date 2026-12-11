@@ -2,3 +2,8 @@
 *.exe
 *.log
 probe/data/
+# On the Pi this repo is ~/apps/desk-display; the built program and its
+# settings (with tokens) live at the root, outside git.
+/desk-display
+/desk-display.new
+/desk.env

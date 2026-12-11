@@ -82,25 +82,33 @@ service. Samples are in `app/testdata/`.
 
 ## Setup
 
-### Build
-
-Run in `app/`. Go 1.27 is needed for the build only.
-
-```sh
-go test ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o ../desk-display-arm64 .
-```
-
 ### Install on the Pi
 
-1. **Copy the program.** Put the binary on the Pi as
-   `~/apps/desk-display/desk-display`. Put `deploy/start.sh` next to it.
-2. **Create the settings file.** Copy `deploy/desk.env.example` to
+The repo itself is the app folder: `~/apps/desk-display`. The program is
+built there, and `desk.env` and the log sit at its root, git-ignored.
+
+1. **Install Go** (1.27, arm64) to `/usr/local/go`.
+2. **Clone.**
+   `git clone https://github.com/shane-lockhoof07/desk-display.git ~/apps/desk-display`
+3. **Create the settings file.** Copy `deploy/desk.env.example` to
    `~/apps/desk-display/desk.env`, fill it in, and run `chmod 600 desk.env`,
    because it holds tokens.
-3. **Start it.** `./start.sh` (re)starts the server in a tmux session called
-   `desk-display` and loads `desk.env`. Run it again after any change to
-   `desk.env`. Logs go to `desk-display.log`.
+4. **Build and start.** `./deploy/update.sh`
+
+### Update
+
+Push from your PC, then on the Pi run:
+
+```sh
+~/apps/desk-display/deploy/update.sh
+```
+
+It pulls, runs the tests, builds and restarts the server in a tmux session
+called `desk-display`. If any step fails, the running server is left alone.
+After changing only `desk.env`, run `./deploy/start.sh` instead. Logs go to
+`desk-display.log`.
+
+To test on your PC, run `go test ./...` in `app/`.
 
 ### Connect Vikunja
 
@@ -110,7 +118,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o ../desk-display-arm64 .
    - tasks: read and update
 2. **Add it to `desk.env`.** Set `DESK_VIKUNJA_TOKEN=<token>` and remove any
    `DESK_VIKUNJA=file:...` line.
-3. **Restart.** Run `./start.sh`.
+3. **Restart.** Run `./deploy/start.sh`.
 4. **Choose the tabs.** Star the projects you want as tabs.
 
 ### Connect model-hub
@@ -119,7 +127,7 @@ Once model-hub is deployed:
 
 1. Set `DESK_MODELHUB_TOKEN` in `desk.env` and remove any
    `DESK_MODELHUB=file:...` line.
-2. Run `./start.sh`.
+2. Run `./deploy/start.sh`.
 
 ### On the phone
 
